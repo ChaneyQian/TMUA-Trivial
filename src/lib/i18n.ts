@@ -224,7 +224,8 @@ const zh = {
     calendarMonth: (month: number) => `${month} 月`,
     calendarLegendLow: '少',
     calendarLegendHigh: '多',
-    calendarEmpty: '这半年还没有练习记录 —— 练一场，今天这格就会亮起来。',
+    // 窗口在窄屏上只有 14 周，文案不说「这半年」，免得和实际画出来的周数对不上
+    calendarEmpty: '这阵子还没有练习记录 —— 练一场，今天这格就会亮起来。',
     calendarStart: '去练一场 ›',
   },
 
@@ -569,7 +570,7 @@ const en: Strings = {
       ] ?? '',
     calendarLegendLow: 'Less',
     calendarLegendHigh: 'More',
-    calendarEmpty: 'No practice in the last six months — sit one session and today lights up.',
+    calendarEmpty: 'Nothing on the calendar yet — sit one session and today lights up.',
     calendarStart: 'Practise now ›',
   },
 
