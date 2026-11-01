@@ -31,6 +31,7 @@ import {
   paperShort,
   type PapersData,
 } from '@/lib/papers';
+import Calendar from './Calendar';
 import styles from './Progress.module.css';
 
 interface Props {
@@ -152,6 +153,12 @@ export default function ProgressPanel({
         </span>
       </div>
       <p className={styles.note}>{t.progress.accuracyNote}</p>
+
+      {/* 做题日历（P12）。排在统计块之后、最近场次之前：
+          四个数字说「总量」，日历说「练得勤不勤」，折线说「练得怎么样」——
+          先量、再习惯、再表现，日历和折线都以时间为轴，挨着看才成一组。
+          空态自己画空格子，所以不像卷面进度墙那样要等数据到位才渲染 */}
+      <Calendar sessions={records.s} onStart={onBack} />
 
       <section className={styles.section}>
         <div className={styles.sectionHead}>

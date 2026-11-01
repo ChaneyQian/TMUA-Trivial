@@ -1,0 +1,123 @@
+'use client';
+
+// 做题日历（Design §28，P12）：进度面板里那块格子图。一列一周、一行一个星期几（周一在上）、
+// 一格一天，颜色深浅＝当天作答的题数。分天与连续天数的口径全在 lib/calendar 里，这里只管画。
+//
+// - 读屏：整块一个 role="img" + 一句概括的 aria-label（练了多少天、当前连续、最长）。
+//   182 个格子不该一个个进 Tab 序（格子是 span，不可聚焦），也不该让读屏逐格念日期。
+//   悬停的精确日期走原生 title（不引库）——鼠标能拿到，读屏那份信息已由 aria-label 概括。
+// - 动效：面板打开时整块淡入一次（只动 opacity / transform），不常驻；
+//   减动效与光效关（<html data-fx="off">）下完全静止，两处降级都在 Progress.module.css 里。
+// - 空态：照样画一片空格子（这张图本身就是「还没练」的说明），再给一句引导和一个下一步按钮。
+
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { CALENDAR_WEEKS, calendarView, weeksForWidth } from '@/lib/calendar';
+import { useLang } from '@/lib/LangContext';
+import type { SessionRecord } from '@/lib/records';
+import styles from './Progress.module.css';
+
+interface Props {
+  /** records.s：新场次在前。日历按本地日期自己分天，不在乎顺序 */
+  sessions: SessionRecord[];
+  /** 空态的下一步：回大厅开一场（§17-B4 空态要有动作） */
+  onStart: () => void;
+}
+
+export default function Calendar({ sessions, onStart }: Props) {
+  const { t } = useLang();
+
+  // 列数按视口宽度分档（窄屏少显示几周，格子才不至于缩到看不清）。
+  // 列宽是 1fr，所以这个数只影响格子大小，不影响「会不会横向溢出」。
+  // 首帧先按桌面档：面板只在用户点开之后才挂载，不参与静态导出的首帧，没有水合不一致的问题。
+  // resize 时重算；值没变时 setState 不触发重渲染（React 自己比对），拖窗口不会一路重画
+  const [weeks, setWeeks] = useState(CALENDAR_WEEKS);
+  useEffect(() => {
+    const measure = () => setWeeks(weeksForWidth(window.innerWidth));
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  const view = useMemo(() => calendarView(sessions, { weeks }), [sessions, weeks]);
+  // 窗口里一天都没练：既包括「从没练过」，也包括「练过但都在半年以前」
+  const empty = view.activeDays === 0;
+
+  return (
+    <section className={styles.section}>
+      <div className={styles.sectionHead}>
+        <h3 className={styles.sectionTitle}>{t.progress.calendarTitle}</h3>
+        {!empty && (
+          <span className={styles.sectionSub}>
+            {t.progress.calendarStreak(view.current, view.longest)}
+          </span>
+        )}
+      </div>
+
+      <div
+        className={styles.cal}
+        style={{ '--cal-weeks': view.weeks } as CSSProperties}
+        role="img"
+        aria-label={
+          empty
+            ? t.progress.calendarAriaEmpty(view.weeks)
+            : t.progress.calendarAria(view.weeks, view.activeDays, view.current, view.longest)
+        }
+      >
+        <div className={styles.calMonths}>
+          {view.months.map((label) => (
+            <span
+              key={`${label.month}-${label.column}`}
+              className={styles.calMonth}
+              style={{ gridColumn: `${label.column + 1} / span ${label.span}` }}
+            >
+              {t.progress.calendarMonth(label.month)}
+            </span>
+          ))}
+        </div>
+
+        <div className={styles.calGrid}>
+          {view.days.map((day) => (
+            <span
+              key={day.key}
+              className={[
+                styles.calDay,
+                // 0 档没有自己的类（就是格子本来的样子）；本周还没到的那几格只占位
+                day.future ? styles.calFuture : styles[`calLv${day.level}`],
+                day.today ? styles.calToday : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              title={
+                day.future
+                  ? undefined
+                  : day.sessions > 0
+                    ? t.progress.calendarDay(day.key, day.sessions, day.questions)
+                    : t.progress.calendarDayNone(day.key)
+              }
+            />
+          ))}
+        </div>
+      </div>
+
+      {empty ? (
+        <>
+          <p className={styles.empty}>{t.progress.calendarEmpty}</p>
+          <button type="button" className={`${styles.ghost} ${styles.calStart}`} onClick={onStart}>
+            {t.progress.calendarStart}
+          </button>
+        </>
+      ) : (
+        <p className={styles.calLegend} aria-hidden="true">
+          {t.progress.calendarLegendLow}
+          {[0, 1, 2, 3, 4].map((level) => (
+            <span
+              key={level}
+              className={[styles.calKey, styles[`calLv${level}`]].filter(Boolean).join(' ')}
+            />
+          ))}
+          {t.progress.calendarLegendHigh}
+        </p>
+      )}
+    </section>
+  );
+}

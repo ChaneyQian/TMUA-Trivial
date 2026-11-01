@@ -210,6 +210,22 @@ const zh = {
     papersNote: '已做过的题数 / 卷内可判分题数',
     paperCell: (label: string, done: number, total: number) =>
       `${label} · 已做 ${done} / ${total} 题`,
+
+    // 做题日历（P12）。一列一周、一行一个星期几（周一在上）、一格一天
+    calendarTitle: '做题日历',
+    calendarStreak: (current: number, longest: number) =>
+      `当前连续 ${current} 天 · 最长 ${longest} 天`,
+    calendarAria: (weeks: number, days: number, current: number, longest: number) =>
+      `近 ${weeks} 周练了 ${days} 天，当前连续 ${current} 天，最长 ${longest} 天`,
+    calendarAriaEmpty: (weeks: number) => `近 ${weeks} 周还没有练习记录`,
+    calendarDay: (date: string, sessions: number, questions: number) =>
+      `${date} · ${sessions} 场 · ${questions} 题`,
+    calendarDayNone: (date: string) => `${date} · 没练`,
+    calendarMonth: (month: number) => `${month} 月`,
+    calendarLegendLow: '少',
+    calendarLegendHigh: '多',
+    calendarEmpty: '这半年还没有练习记录 —— 练一场，今天这格就会亮起来。',
+    calendarStart: '去练一场 ›',
   },
 
   grill: {
@@ -535,6 +551,26 @@ const en: Strings = {
     papersNote: 'Questions attempted / gradeable questions in the paper',
     paperCell: (label: string, done: number, total: number) =>
       `${label} · ${done} of ${total} attempted`,
+
+    calendarTitle: 'Practice calendar',
+    calendarStreak: (current: number, longest: number) =>
+      `${current}-day streak · longest ${longest}`,
+    calendarAria: (weeks: number, days: number, current: number, longest: number) =>
+      `Practised on ${days} days in the last ${weeks} weeks; current streak ${current} days, longest ${longest} days`,
+    calendarAriaEmpty: (weeks: number) => `No practice in the last ${weeks} weeks`,
+    calendarDay: (date: string, sessions: number, questions: number) =>
+      `${date} · ${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${questions} ${
+        questions === 1 ? 'question' : 'questions'
+      }`,
+    calendarDayNone: (date: string) => `${date} · no practice`,
+    calendarMonth: (month: number) =>
+      ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
+        month - 1
+      ] ?? '',
+    calendarLegendLow: 'Less',
+    calendarLegendHigh: 'More',
+    calendarEmpty: 'No practice in the last six months — sit one session and today lights up.',
+    calendarStart: 'Practise now ›',
   },
 
   grill: {
