@@ -5,6 +5,7 @@ import ts from 'typescript';
 
 import { runnerKeyAction } from '../src/lib/diagnostic.ts';
 import { DICT } from '../src/lib/i18n.ts';
+import { isShortcutKey } from '../src/lib/shortcuts.ts';
 import { attrValue, code, jsxByClass, namedFn, stripJsComments } from './helpers/source.mjs';
 
 // 答题页键盘路由（P8-A5 顺带修）：旗标从 F 挪到 Shift+F。
@@ -40,7 +41,7 @@ const LOWER = (n) => UPPER(n).map((label) => label.toLowerCase());
  * 真跑 ExamApp 的 onKey：一道 labels 这些选项的题，停在第 1 题。
  * 返回 press(key, 修饰键) → { did: 调了哪些回调, prevented: 有没有拦默认动作 }
  */
-function examRouter({ labels, mode = 'practice', graded = false, answer = null, navOpen = false, confirmEnd = false }) {
+function examRouter({ labels, mode = 'practice', graded = false, answer = null, navOpen = false, confirmEnd = false, keysOpen = false }) {
   const log = [];
   const onKey = evaluate(onKeySrc, {
     phase: 'exam',
@@ -51,6 +52,11 @@ function examRouter({ labels, mode = 'practice', graded = false, answer = null, 
     answers: [answer],
     navOpen,
     confirmEnd,
+    // 速查卡（P12，Design §30）：开着时 onKey 把答题快捷键全拦住。这一组测试只走关着的那一路，
+    // 开着时的行为与清单的双向校验在 tests/exam-shortcuts.test.mjs
+    keysOpen,
+    setKeysOpen: (value) => log.push(`setKeysOpen(${value})`),
+    isShortcutKey,
     sameLabel,
     setNavOpen: (value) => log.push(`setNavOpen(${value})`),
     setConfirmEnd: (value) => log.push(`setConfirmEnd(${value})`),

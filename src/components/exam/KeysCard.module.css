@@ -1,0 +1,195 @@
+/* 答题页快捷键速查卡（KeysCard，Design §30）。自带样式，没往 Exam.module.css 追加
+   （与 §26 / §27 同一条约定：同时开工的几路互不碰同一份文件）。
+
+   答题页保持安静（它模拟的是正式机考）：
+   - 没有光晕、阴影、滤镜、混合模式；键名只是一圈 1px 边框的键帽，不发光。
+   - 唯一的动效是整层 120ms 的 opacity 淡入，一次、不循环；减动效与光效关
+     （<html data-fx="off">）时直接出现（见文件末尾两段）。
+   - 面板与键帽走主题 token（浅色 / 深色 / 护眼三套都跟着变），只有顶栏副栏上那颗钮压在
+     固定蓝 #647fb8 上、颜色写死——那一栏不随主题换色（与 PaceBar 同一条理由）。 */
+
+/* ---- 顶栏副栏上那颗钮 ---- */
+
+/* 和旗标钮（Exam.module.css 的 .subbarBtn）同一套尺寸与手感。刻意不 composes 过来：
+   那份文件另有会话在动，而且 tests/exam-keys 钉着「.subbarBtn 只有旗标一颗」——
+   这几行是副栏按钮的样子，照抄一份比把两处绑在一起省事。改了副栏别忘了这里 */
+.keysBtn {
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  /* 等宽数字不重要，但 ? 要和旁边的字一样高；行高跟着副栏 */
+  line-height: 1.45;
+  color: #fff;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  /* 只有一个字符，左右收窄一点；上下与旗标钮一致，副栏因此不变高 */
+  padding: 0.18rem 0.42rem;
+  cursor: pointer;
+}
+
+.keysBtn:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* 触屏没有物理键盘，速查卡没有意义：整颗不画（空间也还给窄屏的副栏） */
+@media (hover: none) and (pointer: coarse) {
+  .keysBtn {
+    display: none;
+  }
+}
+
+/* ---- 弹层 ---- */
+
+/* z-index 与答题页原有的两个浮层（Navigator / 交卷确认，Exam.module.css 的 .overlay）同档：
+   它们互斥，不会同时在屏上 */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 窄屏上面板贴边会难读，给一道外边距 */
+  padding: 1rem;
+  z-index: 200;
+  animation: keysIn 120ms ease-out;
+}
+
+@keyframes keysIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.panel {
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.1rem 1.3rem;
+  width: min(480px, 100%);
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+/* 焦点刚进来时落在面板上（tabIndex={-1}）：不画焦点环，那不是个能按的东西 */
+.panel:focus {
+  outline: none;
+}
+
+.title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.8rem;
+}
+
+.mode {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 7.2rem 1fr;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.caps {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 1.45em;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  padding: 0.05rem 0.3rem;
+  color: var(--text);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  /* 下沿粗 1px：像个键帽，又不至于要阴影 */
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+
+.joiner {
+  color: var(--text-muted);
+}
+
+.what {
+  margin: 0;
+}
+
+.note {
+  margin-top: 0.9rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0.8rem;
+}
+
+/* 与成绩页 / 确认框的次要按钮（.btnGhost）同一套：这里也照抄，理由同 .keysBtn */
+.closeBtn {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  border-color: var(--accent);
+}
+
+/* 窄屏（375 / 320）：键帽与说明改成上下两行，7.2rem 的键名列会把长句挤成一个词一行 */
+@media (max-width: 430px) {
+  .panel {
+    padding: 0.9rem 1rem;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+}
+
+/* 减动效：直接出现 */
+@media (prefers-reduced-motion: reduce) {
+  .overlay {
+    animation: none;
+  }
+}
+
+/* 光效关：同样直接出现。:root[data-fx] 前缀让它在层叠上压过基础规则 */
+:global(:root[data-fx='off']) .overlay {
+  animation: none;
+}

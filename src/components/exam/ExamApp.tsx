@@ -40,7 +40,9 @@ import {
 } from '@/lib/diagnostic';
 import MathText from '@/components/MathText';
 import PaceBar from '@/components/exam/PaceBar';
+import KeysCard, { KeysButton } from '@/components/exam/KeysCard';
 import { PACE_WARN_SECONDS } from '@/lib/pace';
+import { isShortcutKey } from '@/lib/shortcuts';
 // 存储键一律从 lib/storage.ts 取，组件里不再散落字面量（见那份登记表）
 import { UNLOCK_SEEN_KEY, ZONE_KEY } from '@/lib/storage';
 import { isTheme, setTheme } from '@/lib/theme';
@@ -565,6 +567,11 @@ export default function ExamApp() {
   const [solShown, setSolShown] = useState<Set<number>>(new Set());
   const [navOpen, setNavOpen] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  /**
+   * 快捷键速查卡（Design §30，P12）开着没有。开着时下面的 onKey 把答题快捷键全部拦住
+   * （按 A 不选项、Enter 不批改、←→ 不切题），只认 Esc 与再按一次 ?；计时器一行没动，Mock 照走
+   */
+  const [keysOpen, setKeysOpen] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
   /**
    * 限时卷的截止时间戳。剩余秒数一律拿它现算，绝不靠 tick 累减——
@@ -848,6 +855,9 @@ export default function ExamApp() {
   const finish = useCallback(() => {
     setNavOpen(false);
     setConfirmEnd(false);
+    // 速查卡跟着收：时间到自动交卷时它可能正开着（卡片本身随答题相一起卸载，
+    // 这个状态不收的话下一场一开考它就已经是开着的）
+    setKeysOpen(false);
     setPhase('result');
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }, []);
@@ -1202,12 +1212,24 @@ export default function ExamApp() {
     if (isTheme(v)) setTheme(v);
   };
 
-  // ---- 键盘流(A–L/1–9 选项、Enter 批改/下一题、←→ 切题、Shift+F 旗标)----
+  // ---- 键盘流(A–L/1–9 选项、Enter 批改/下一题、←→ 切题、Shift+F 旗标、? 速查卡)----
+  // 全部按键只在这一处路由（速查卡自己只接 Tab 的焦点陷阱）：两处各拦一半早晚对不上。
+  // 清单（速查卡照它渲染）在 lib/shortcuts.ts，和这里的分支一一对应，tests/exam-shortcuts 双向钉住
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   const onKey = (e: KeyboardEvent) => {
     if (phase !== 'exam' || !q) return;
     const t = e.target as HTMLElement | null;
     if (t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)) return;
+    // 速查卡开着：它是模态对话框，答题快捷键一律失效，只认关掉它的两下——
+    // Esc 与再按一次 ?。组合键归浏览器（Ctrl+? 不是在关卡片）
+    if (keysOpen) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape' || isShortcutKey(e.key)) {
+        e.preventDefault();
+        setKeysOpen(false);
+      }
+      return;
+    }
     if (navOpen || confirmEnd) {
       if (e.key === 'Escape') {
         setNavOpen(false);
@@ -1240,6 +1262,13 @@ export default function ExamApp() {
     // Ctrl+C / Cmd+F 这类组合键不是在选选项，也不是翻旗标（与 Diagnostic 的 runnerKeyAction 同一条）。
     // 旗标挪到 Shift+F 之后尤其要挡：不挡的话 Ctrl+F 查找会顺手选上 F 项
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // 速查卡：看 e.key === '?'，与 Shift 无关（美式键盘上它是 Shift+/，别的布局可能不按 Shift）。
+    // 排在组合键之后、Shift+F 之前：? 不是字母也不是数字，和选项键不冲突
+    if (isShortcutKey(k)) {
+      e.preventDefault();
+      setKeysOpen(true);
+      return;
+    }
     // 旗标是 Shift+F；不按 Shift 的 f / F 和其它字母一样选选项（A–L 一律归选项）。
     // 看 shiftKey 而不看 e.key 的大小写：CapsLock 开着、不按 Shift 时 e.key 也是 'F'，那是在选 F 项；
     // CapsLock 开着再按 Shift 反而给出 'f'，照样是旗标。按住不放的自动重复不算，旗标不来回翻
@@ -1795,6 +1824,9 @@ export default function ExamApp() {
             <option value="sepia">Sepia</option>
           </select>
         </label>
+        {/* 快捷键速查卡的入口（Design §30）：不知道 ? 的人靠这颗钮发现它。
+            触屏没有物理键盘，CSS 里整颗不画；只有一个字符，副栏不会因此变高或换行 */}
+        <KeysButton open={keysOpen} onToggle={() => setKeysOpen((on) => !on)} />
       </div>
 
       <div className={`${styles.cbtBody} ${mode === 'practice' ? styles.bodySplit : ''}`}>
@@ -1986,6 +2018,10 @@ export default function ExamApp() {
           </div>
         </div>
       )}
+
+      {/* 快捷键速查卡（Design §30）：只在答题相（这一段返回体里），setup / 成绩页 / Diagnostic 都没有。
+          开着时 onKey 把答题快捷键全拦住；Esc 与再按一次 ? 也在那里关。计时器不受影响 */}
+      {keysOpen && <KeysCard mode={mode} onClose={() => setKeysOpen(false)} />}
     </div>
   );
 }
