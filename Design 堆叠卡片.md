@@ -1400,3 +1400,146 @@ TMUA 一卷 20 题、一题一分；正式成绩是两卷合计 40 分，再按�
 - 第 7 条修复后复现交叉审查的场景：题目 JSON 拖 3 秒，`loading` 期间配置面板的时长框仍在、改成 150 生效（框里读回 150）；
   开考后倒计时 74:59、填充 `scaleX(0.0002)`、「On pace」；连答 2 题「7 min ahead」（按 75 分钟算 2 × 225 − 3 ≈ 447 秒；若按 150 分钟会是 14 分钟）。
 - `npm run build` 通过；`npm test` 396 / 396（rebase 到含 §25 的 main 之后：该基线 380 + 本批 `pace.test.mjs` 16）；`npx tsc --noEmit` 通过。
+
+## 30. P12 快捷键速查〔已交付 · 分支 p12-shortcuts，待审〕（2026-11-01）
+
+### 需求（用户确认）
+- 答题页按 `?` 弹出快捷键速查卡：判 `e.key === '?'`，与 Shift 无关；再按一次 `?` / Esc / 点遮罩都能关。
+- **单一出处**：快捷键清单在 `src/lib/` 定义，卡片照它渲染。内容必须和 `onKey` / `pressEnter` 的真实行为一致，
+  练习与 Mock 各列各的；加测试防漂移——清单里的每个键 handler 真的管，handler 管的键清单里也不许漏。
+- 顶栏一颗安静的小钮（带 aria-label），让不知道 `?` 的人也能发现；触屏（`(hover: none) and (pointer: coarse)`）隐藏；
+  加了钮不能让顶栏变高、换行或挤动倒计时与节奏条，375 / 320 都要验。
+- 弹层：`role="dialog"`、`aria-modal`、有标题、焦点陷阱、关后焦点归还；**开着时所有答题快捷键失效**
+  （按 A 不选项、Enter 不批改、←→ 不切题）；Mock 计时照走、不暂停。
+- 答题页保持安静：不加光效、阴影光晕；最多 ~120ms 的 opacity 淡入，光效关（`<html data-fx="off">`）与
+  `prefers-reduced-motion` 下直接出现；三套主题都清楚，键名用 `<kbd>` 样式。
+- 范围：只做 ExamApp 的答题阶段（练习 + Mock）。Diagnostic 不加，setup、成绩页也不加。
+
+### 语言：英文（先查后定）
+答题页顶栏通篇英文、且不随界面语言切换（`Time Remaining` / `Elapsed` / `N of 10` / `Flag for Review` /
+`Color Scheme`，节奏条的 `On pace` 同理，见 §27 取舍 1）；`lib/i18n.ts` 开头就写明那张字典**只覆盖 setup 相**，
+「考试运行时 / 成绩页 / 工牌 / 宠物一律保持中文原文，不进这张表」。答题页正文则是硬编码中文（批改 / 下一题 /
+交卷 / 已选 / 答案与解析）。速查卡长在顶栏那颗钮底下、讲的全是键名，按「和周围不一致时以周围为准」写英文、
+不进 i18n、不随中 / EN 切换；`i18n.ts` 一行没动（另有会话在改，约定只追加不重排）。
+
+### 落点
+- `src/lib/shortcuts.ts`（新，纯数据 + 纯函数、零依赖）：`EXAM_SHORTCUTS` 清单、`shortcutsFor(mode)`、
+  `SHORTCUT_KEY = '?'` 与 `isShortcutKey`、`EXAM_MODE_LABEL`、`SHORTCUT_NOTE`、`CAP_JOINERS` / `isCapJoiner`。
+  每一行除了给人看的 `caps`（键帽）与 `action`（说明），还带一份给机器看的 `presses`
+  （按 `KeyboardEvent.key` 与 Shift 写，`shift` 不写＝按不按都是这个行为）——测试照它把 `onKey` 真按一遍。
+- `src/components/exam/KeysCard.tsx` + `KeysCard.module.css`（新组件自带样式，`Exam.module.css` 一行没动，
+  与 §26 / §27 同一条约定：同时开工的几路互不碰同一份文件）：默认导出弹层，具名导出顶栏那颗 `KeysButton`。
+- `src/components/exam/ExamApp.tsx` 四处：新 state `keysOpen`；`onKey` 两个分支；副栏末尾一颗 `<KeysButton>`
+  与答题相返回体末尾的 `{keysOpen && <KeysCard …/>}`；`finish()` 里顺手 `setKeysOpen(false)`。
+- `tests/exam-shortcuts.test.mjs`（14 条，见下）；`tests/exam-keys.test.mjs` 的替身补了
+  `keysOpen` / `setKeysOpen` / `isShortcutKey` 三个名字（`onKey` 多了这几个外部名字，不补会 ReferenceError），
+  原有 4 条断言一字未动。
+
+### 清单（卡上从上到下，与 `onKey` / `pressEnter` 逐条对照）
+| 键帽 | 练习 | Mock |
+|---|---|---|
+| `A` … `L` | Pick the option with that letter（不按 Shift 的 A–L，大小写都算） | 同 |
+| `1` … `9` | Pick an option by its position | 同 |
+| `↑` `↓` | Move the selection through the options | 同 |
+| `←` `→` | Previous / next question | 同 |
+| `Enter` | Mark this question, then move on (End Exam on the last one) | Next question (End Exam on the last one) |
+| `Shift` + `F` | Flag this question for review（看 `shiftKey`，不看 `e.key` 大小写） | 同 |
+| `?` | Show or hide this card | 同 |
+| `Esc` | Close this card, the Navigator or the End Exam prompt | 同 |
+
+末注一句（也在清单模块里）：练习「Options lock once a question is marked. The timer keeps running while this card is open.」；
+Mock「Answers are marked when the exam ends. The countdown keeps running while this card is open.」
+——前半句是 `selectChoice` 第一行那条锁；后半句回答「开着会不会暂停考试」。
+
+### 做法
+**1. `?` 的路由**：`onKey` 里排在修饰键守卫（`Ctrl / Cmd / Alt` 一律不认）之后、`Shift+F` 之前，
+走 `isShortcutKey(e.key)`——`?` 不是字母也不是数字，和选项键不冲突；美式键盘上它是 Shift+/，别的布局可能不按 Shift，
+所以只看 `e.key`。Navigator / 交卷确认开着时 `?` 不插队（那两个浮层照旧只认 Esc）。
+
+**2. 开着时的拦截**：`onKey` 第一段就是 `if (keysOpen) { … return; }`——答题快捷键一律失效，只认 Esc 与
+再按一次 `?`（两者都 `preventDefault`）。**整块按键路由只留在 `onKey` 一处**，卡片组件不另接 Esc：
+两处各拦一半早晚对不上。
+
+**3. 弹层与焦点**：`role="dialog"` + `aria-modal="true"` + `aria-labelledby` 指向标题（标题里带模式名，
+「Keyboard shortcuts · Practice / Mock exam」）；面板 `tabIndex={-1}`，挂载时焦点移进去（读屏这才念得到标题），
+卸载（＝关掉）时还给打开前那个元素。Tab / Shift+Tab 复用工牌那套 `focusTrap.nextFocus`，停靠点只有「Close」一颗，
+首尾相接、跑不出弹层；不是 Tab 的一概不拦。点遮罩关、点面板不关（`stopPropagation`）。
+刻意**不**锁背景滚动、**不** `holdOverlay()`：答题页本来就没有环境光与无限动画，Navigator / 交卷确认也都没锁。
+
+**4. 那颗钮**：副栏（`.cbtSubbar`，旗标与 Color Scheme 那一行）末尾，只画一个 `?` 字符，
+`aria-label="Keyboard shortcuts"`、`aria-keyshortcuts="?"`、`aria-haspopup="dialog"`、`aria-expanded`，
+悬停提示 `Keyboard shortcuts (?)`。字号与上下内边距照抄 `.subbarBtn`——副栏不会因为多这一颗而变高（实测见下）。
+顶栏（`.cbtHeader`：标题 / 倒计时 / 节奏条 / 题号）一个新节点都没加。
+
+**5. 安静**：整层一次 `keysIn` 120ms ease-out 的 opacity 淡入，无循环；面板与键帽走主题 token
+（三主题：正文 17.06 / 12.97 / 11.37，键帽 16.19 / 11.72 / 10.20，末注与模式标签 4.83 / 5.96 / 5.53，全部 ≥ 4.5 : 1）；
+没有 box-shadow / text-shadow / filter / mix-blend-mode，一条 transition 都没有。
+减动效与光效关各一条 `animation: none`（层叠上真的赢，测试按 overrides 口径现算）。
+
+**6. 测试**（`tests/exam-shortcuts.test.mjs` 14 条）：
+清单 ↔ `onKey` 双向防漂移（可打印 ASCII 94 个 + 27 个命名键 × Shift，在「答题中 / Navigator 开着 /
+交卷确认开着 / 速查卡开着」四种处境各扫一遍；同一行里的键必须做同一件事；Shift 只许在 F 上改变结果）；
+`pressEnter` 三段（练习先批改→下一题→最后一题弹交卷确认；Mock 没有批改那一步）与两行 Enter 文案对得上；
+卡开着时只有 Esc 与 `?` 管事；弹层结构、遮罩 / 面板点击、焦点陷阱与焦点归还（假 DOM 跑真组件）；
+动效与两条降级规则；三主题对比度；那颗钮的接线、版面与两道隐藏规则；计时 effect 不认 `keysOpen`；范围。
+另做 **29 处变异**（删清单某行、`?` 要按 Shift、`?` 挪到修饰键守卫之前、删开着时的拦截、Esc 不管事、
+去掉 `aria-modal` / `aria-labelledby`、删焦点陷阱 / 焦点归还、点遮罩不关、卡上自己写一行键名、
+淡入拖到 300ms / 改成动位置、删减动效块、删光效关规则、降级块特异性输掉、面板加光晕、键帽底色压死、
+触屏不隐藏、钮的字号比旗标钮大、交卷不收卡、把卡挪出答题相……），**全部能打红**。
+
+### 取舍与偏离（任务之外的判断）
+1. **英文、不进 i18n**（见上「语言」一节）。顺带：配置面板里那句 `t.setup.keyboard` 没动——它没写 `↑↓`，
+   现在也没写 `?`。`i18n.ts` 本批只读不写（另有会话在改），要补建议留给主控统一处理。
+2. **320 宽不画那颗钮**（`@media (max-width: 360px)`）。实测：320 下副栏本来刚好一行（36px），加上这颗 22px
+   加一道 9.6px 的缝，就把「🚩 Flag for Review」挤折行，副栏 36 → 57px。那一档没有「加了不挤」的余地，
+   宁可不画——`?` 键本身照旧管用。375 装得下（加前加后都是 36px），所以界限划在 360。
+3. **按键路由全留在 `onKey`**，卡片只接 Tab：Esc 与 `?` 都在 `onKey` 里关。代价是 `onKey` 多了两个外部名字，
+   `tests/exam-keys` 的替身得跟着补（已补）。
+4. **不 `composes` `Exam.module.css` 的 `.subbarBtn`**，把那 8 行照抄进新样式表：那份文件另有会话在动，
+   而且 `tests/exam-keys` 钉着「副栏里 `.subbarBtn` 只有旗标一颗」。代价是改副栏按钮样式要记得改两处（注释里写了）。
+5. **全屏下第一下 Esc 关不掉卡**（既有行为，本批没动）：开考时 `requestFullscreen` 成功，浏览器把 Esc
+   吃掉去退全屏，那一下压根到不了页面（headless 实测：页面侧 keydown 列表为空）。Navigator 与交卷确认的 Esc
+   一直就是这样。卡片另有三条出路：再按一次 `?`、点遮罩、点「Close」；退出全屏后 Esc 照常关。
+6. **既有行为，顺手钉住、本批不改**：`Enter` 与 `←→↑↓` 的分支排在修饰键守卫之前，所以 `Ctrl+Enter`、
+   `Alt+←` 仍会批改 / 切题（`Alt+←` 还撞上浏览器的「后退」）。`?` 与选项键不受影响（都在守卫之后）。
+   要改得连 `tests/exam-keys` 一起重测，单独一批。
+7. **副栏白字对固定蓝 `#647fb8` 只有 3.99 : 1**（既有：旗标与 Color Scheme 同一口径），这颗钮跟着同色，
+   没有变得更差，也没有在本批里改。要治得整条副栏一起调。
+8. **`?` 这一行也列在卡上**：卡开着时它是「关掉这张卡」，关着时是「打开」——一行写成
+   「Show or hide this card」，不分两行。
+9. **卡不暂停考试**：计时的三个 effect（每秒 tick、回前台重算、归零交卷）一行没动，也不认 `keysOpen`；
+   卡片组件里没有任何 `setInterval` / `Date.now`。只在 `finish()` 里顺手把它收起——时间到自动交卷时它可能正开着，
+   不收的话下一场一开考就是开着的。
+
+### 实测（headless Chrome + CDP，本地静态服务 `out/`、端口 3323，截图在 `scratchpad\p12-shortcuts\`）
+练习（TMUA 10 题）与 Mock（10 题 38 分钟）各走一遍，两边结果一致：
+- **开卡**：按 `?` → `role="dialog"`、`aria-modal="true"`、标题「Keyboard shortcuts Practice / Mock exam」、
+  8 行、键帽 `A L 1 9 ↑ ↓ ← → Enter Shift F ? Esc`、末注按模式各一句；焦点落在面板上；那颗钮 `aria-expanded` 翻成 `true`。
+- **开着时连按 a / Enter / → / ← / 1 / Shift+F**：题号仍是 `1 of 10`、选项仍是开卡前按 b 选上的那一个、
+  未批改、未标记、卡还开着——一样都没变。节奏条的位置 `[1113, 29, 152]` 开卡前后逐像素相同。
+- **关**：再按 `?` 关掉；点钮开 → Esc 关，焦点回到那颗钮；点钮开 → 点遮罩关，焦点同样回到那颗钮。
+  连按 4 下 Tab，焦点一直停在弹层内的「Close」上（首尾相接），没跑出去。
+- **Mock 计时**：卡开着时倒计时 37:57 → 37:55（隔 2 秒读两次），照走没暂停；节奏条那句照常。
+- **关掉之后**：`Shift+F` 照常标记（旗标钮变 `flagOn`）；`→` 照常切到 `2 of 10`。
+- **版面**：1280 下顶栏 51（练习）/ 77（Mock）、副栏 36；把那颗钮 `display: none` 后逐项复量，
+  顶栏、副栏、`scrollWidth`、节奏条的坐标全部相同。375：顶栏 72 / 101、副栏 36，有钮无钮一样。
+  320：那颗钮不画，顶栏 101 / 131、副栏 36，有钮无钮一样。1280 / 375 / 320 × 浅色 / 深色 / 护眼
+  九种组合下卡都开着，`scrollWidth` 全部等于视口宽，零横向溢出；375 / 320 下键帽与说明自动改成上下两行。
+- **触屏模拟**（390 宽、`mobile: true` + 触点，`matchMedia('(hover: none)')` 与 `(pointer: coarse)` 都为真）：
+  那颗钮 `display: none`、宽高 0，副栏仍是 36px。
+- **减动效 / 光效关**：平时遮罩层的 computed `animation` 是 `keysIn 0.12s`；
+  CDP 模拟 `prefers-reduced-motion: reduce` 与 `<html data-fx="off">` 下都是 `none 0s`，直接出现。
+- **全屏下的 Esc**：见取舍 5（既有行为，已单独记一笔）。
+- 截图：`practice|mock-card-{1280,375,320}-{light,dark,sepia}.png`、`*-card-1280-light.png`、
+  `*-bar-{375,320}.png`、`*-touch-390.png`、`*-card-fx-off.png`。
+- `npm run build` 通过；`npm test` 444 / 444（基线 430 + 本批 14），`npx tsc --noEmit` 通过。
+
+### 后续建议（本批不做）
+1. **`Ctrl+Enter` / `Alt+←` 的既有口径**（取舍 6）：把修饰键守卫提到 `Enter` 与方向键之前，
+   顺带把 `Alt+←` 还给浏览器的「后退」。要连 `tests/exam-keys` 的表一起重测。
+2. **配置面板那句快捷键提示**（取舍 1）：`t.setup.keyboard` 现在没写 `↑↓` 与 `?`，
+   可以改成从 `lib/shortcuts` 生成（中英各一套），彻底只剩一个出处。
+3. **副栏的对比度**（取舍 7）：白字对 `#647fb8` 只有 3.99 : 1，整条副栏一起调才有意义。
+4. **全屏下的 Esc**（取舍 5）：若想让第一下 Esc 就关浮层，得自己接管全屏（监听 `fullscreenchange`、
+   在退全屏的同一拍收掉浮层），牵涉 Navigator 与交卷确认，单独一批。
+5. **`forced-colors`**：与 §27 的建议 2 同理，键帽的边框与底色在强制配色下会被系统色覆盖，要做该整页一起做。
