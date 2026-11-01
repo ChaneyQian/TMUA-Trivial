@@ -664,6 +664,9 @@ test('a quiet ? button sits in the exam subbar, says what it does, and is gone o
   assert.equal(mine.color, flag.color, '副栏是固定蓝底白字，这颗跟着');
   // 触屏没有物理键盘：整颗不画
   assert.equal(cascade(CARD_CSS, '.keysBtn', { media: '(hover: none) and (pointer: coarse)' }).display, 'none');
+  // 320 档也不画：那一档副栏刚好一行，多这一颗就把旗标那行挤折行（实测 36 → 57px）。
+  // 界限划在 360：375 装得下。隐藏的只是这颗钮，? 键照旧
+  assert.equal(cascade(CARD_CSS, '.keysBtn', { media: '(max-width: 360px)' }).display, 'none');
   // 窄屏：键名列与说明改成上下两行（7.2rem 的键名列会把长句挤成一个词一行）
   assert.equal(cascade(CARD_CSS, '.row', { media: '(max-width: 430px)' })['grid-template-columns'], '1fr');
   // 面板不超出窄屏：宽度带 100% 的上限，外面还有一道外边距
