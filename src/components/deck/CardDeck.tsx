@@ -14,6 +14,7 @@ import { playIntro } from '@/lib/intro';
 import { useLang } from '@/lib/LangContext';
 import examStyles from '../exam/Exam.module.css';
 import styles from './Deck.module.css';
+import { SNAP_MS, dragOffset, lockAxis, shouldTurn, type Axis } from './swipe';
 import { TURN_MS, acceptsActivation, activationSource, type ActivationSource } from './turnGuard';
 import { ZONES, ringOffset, slotForOffset, stepZone, zoneById, type SlotName, type ZoneId } from './zones';
 
@@ -28,13 +29,7 @@ const SLOT_CLASS: Record<SlotName, string> = {
   deep: styles.slotDeep,
 };
 
-// 手势判定：8px 死区内不锁轴（避免点击被误判成滑动），
-// 之后要么滑够 40px，要么甩得比 0.35px/ms 快
-const SWIPE_DEAD_ZONE = 8;
-const SWIPE_DISTANCE = 40;
-const SWIPE_VELOCITY = 0.35;
-/** 跟手位移打个折，滑到底也不会把后牌拽出容器 */
-const DRAG_RUBBER = 0.55;
+// 手势判定、跟手位移的阻尼、松手转不转牌：口径全在 ./swipe（纯函数），这里只管副作用
 
 /**
  * 卡面印章的「盖章」动效放过一次的卡（本页内）。挂在模块上而不是组件 state 里：
@@ -43,8 +38,6 @@ const DRAG_RUBBER = 0.55;
  * 只读不写也不触发重渲染——下一次渲染自然摘掉动效类，终点就是静态的样子，摘掉不会跳
  */
 const pressedStamps = new Set<ZoneId>();
-
-type Axis = 'none' | 'x' | 'y';
 
 /** 卡面印章：印面字（纯装饰，aria-hidden）+ 给读屏的那句话 */
 export interface DeckStamp {
@@ -126,7 +119,13 @@ export default function CardDeck({
   const { t } = useLang();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const stackRef = useRef<HTMLDivElement | null>(null);
-  const touchRef = useRef<{ x: number; y: number; t: number; axis: Axis } | null>(null);
+  // 一次手势的起点：落指坐标与时刻、锁住的轴，以及落指那一刻量到的卡宽
+  // （.stack 的宽就是 --card-w）。阻尼的上限按它算，跟手期间不再读布局
+  const touchRef = useRef<{ x: number; y: number; t: number; axis: Axis; cardW: number } | null>(
+    null,
+  );
+  /** 回弹类名的撤除定时器；一次松手最多排一个 */
+  const snapRef = useRef(0);
   // 前牌随鼠标轻微倾斜（见 components/fx/useCardTilt）。ref 只挂在前牌的外层上：
   // 转牌时 React 把它从旧前牌摘下（那张就地回正）、挂到新前牌上，后牌永远不倾斜。
   // deck 退场的 280ms 里停用，展开动画期间牌面不再跟手
@@ -150,22 +149,67 @@ export default function CardDeck({
 
   /**
    * 跟手位移直接写进节点，不走 state：touchmove 的频率等于屏幕刷新率，
-   * 每帧 setState 就是每帧重渲染全部卡面与封面。传 null 表示收手复位。
+   * 每帧 setState 就是每帧重渲染全部卡面与封面。位移进 --drag，五个槽位各按自己的
+   * 景深系数读它（见 Deck.module.css 的 --drag-side / --drag-back），
+   * 所以视差也不花一次重渲染。
    */
-  const setDrag = (px: number | null) => {
+  const trackDrag = (px: number) => {
     const node = stackRef.current;
     if (!node) return;
-    if (px === null) {
-      node.style.removeProperty('--drag');
-      node.classList.remove(styles.dragging);
-      return;
-    }
+    // 上一次松手的回弹还没走完就又被抓住：撤掉回弹，位移交还手指
+    clearSnap(node);
     node.classList.add(styles.dragging);
     node.style.setProperty('--drag', `${px}px`);
   };
 
+  /** 撤掉回弹类名与它的定时器（幂等） */
+  const clearSnap = (node: HTMLElement) => {
+    if (snapRef.current) {
+      window.clearTimeout(snapRef.current);
+      snapRef.current = 0;
+    }
+    node.classList.remove(styles.releasing);
+  };
+
+  /**
+   * 收手复位。snap=true 时挂上 .releasing，让位移带一点过冲地弹回零（没过阈值的那次松手）；
+   * snap=false 直接把位移与类名清干净——转牌那一下走的是槽位自己那条 var(--turn-ms) 的过渡，
+   * 起点就是手指松开时的位移（同一拍里清位移、换槽位，浏览器只算一次样式，牌不会先跳回零再滑）。
+   * 回弹类名只在这次松手期间挂着：键盘 ←→ 与点牌转牌的补间一点不受影响
+   */
+  const clearDrag = ({ snap = false } = {}) => {
+    const node = stackRef.current;
+    if (!node) return;
+    clearSnap(node);
+    node.style.removeProperty('--drag');
+    node.classList.remove(styles.dragging);
+    if (!snap) return;
+    node.classList.add(styles.releasing);
+    // 补间走完就摘（多留 60ms 的余量，免得在最后一帧上掐掉）
+    snapRef.current = window.setTimeout(() => {
+      snapRef.current = 0;
+      stackRef.current?.classList.remove(styles.releasing);
+    }, SNAP_MS + 60);
+  };
+
+  /**
+   * 触屏按压态：手指按在前牌上时整牌轻轻下沉一点（只在 (hover: none) 的设备上，见 Deck.module.css）。
+   * 和鼠标倾斜不打架——useCardTilt 只认精确指针，触屏上压根不挂
+   */
+  const setPressed = (on: boolean) => {
+    stackRef.current?.classList.toggle(styles.pressing, on);
+  };
+
+  // 卸载时别留下悬着的定时器（它会去碰已经摘掉的节点）
+  useEffect(
+    () => () => {
+      if (snapRef.current) window.clearTimeout(snapRef.current);
+    },
+    [],
+  );
+
   const rotate = (dir: number) => {
-    setDrag(null);
+    clearDrag();
     // 焦点若停在前牌的快速开始上，转完那张就成了后牌、快速开始被收起（inert），
     // 焦点会掉回 <body>。先收回到牌堆容器，键盘用户接着按 ←→ / Enter 不迷路
     if (viewportRef.current && viewportRef.current !== document.activeElement &&
@@ -202,10 +246,19 @@ export default function CardDeck({
   const onTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 1) {
       touchRef.current = null;
+      setPressed(false);
       return;
     }
     const t = e.touches[0];
-    touchRef.current = { x: t.clientX, y: t.clientY, t: e.timeStamp, axis: 'none' };
+    touchRef.current = {
+      x: t.clientX,
+      y: t.clientY,
+      t: e.timeStamp,
+      axis: 'none',
+      // 要的是布局宽（--card-w 本身），不是补间中的缩放后尺寸，所以读 offsetWidth
+      // 而不是去量包围盒；一次手势只量这一下，跟手期间不再读布局
+      cardW: stackRef.current?.offsetWidth ?? 0,
+    };
   };
 
   const onTouchMove = (e: React.TouchEvent) => {
@@ -215,32 +268,45 @@ export default function CardDeck({
     const dx = t.clientX - start.x;
     const dy = t.clientY - start.y;
     if (start.axis === 'none') {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_DEAD_ZONE) return;
-      start.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      start.axis = lockAxis(dx, dy);
+      if (start.axis === 'none') return;
+      // 锁上轴就撤按压态：横滑接下来由位移表达，纵滑是页面在滚（都不该再压着一张牌）
+      setPressed(false);
     }
     if (start.axis !== 'x') return;
-    setDrag(dx * DRAG_RUBBER);
+    trackDrag(dragOffset(dx, start.cardW));
   };
 
   const onTouchEnd = (e: React.TouchEvent) => {
     const start = touchRef.current;
     touchRef.current = null;
-    // 先复位再转牌：类名是手写上去的，React 那边不知道，
-    // 让它在下一次渲染之前清干净，免得留在 DOM 上
-    setDrag(null);
-    if (!start || start.axis !== 'x') return;
+    setPressed(false);
     const t = e.changedTouches[0];
-    if (!t) return;
-    const dx = t.clientX - start.x;
-    const speed = Math.abs(dx) / Math.max(1, e.timeStamp - start.t);
-    const flung = speed > SWIPE_VELOCITY && Math.abs(dx) > SWIPE_DEAD_ZONE;
-    if (Math.abs(dx) < SWIPE_DISTANCE && !flung) return;
+    const dx = start && t ? t.clientX - start.x : 0;
+    const turn = !!start && start.axis === 'x' && !!t && shouldTurn(dx, e.timeStamp - start.t);
+    // 先复位再转牌：类名是手写上去的，React 那边不知道，
+    // 让它在下一次渲染之前清干净，免得留在 DOM 上。
+    // 没过阈值的那次松手改挂 .releasing：位移带一点过冲地弹回零，像橡皮筋
+    clearDrag({ snap: !turn && !!start && start.axis === 'x' });
+    if (!turn) return;
     onFront(stepZone(front, dx < 0 ? 1 : -1));
   };
 
   const onTouchCancel = () => {
     touchRef.current = null;
-    setDrag(null);
+    setPressed(false);
+    // 系统收走了手势（来电、通知、多指）：直接复位，不弹——这不是一次「松手」
+    clearDrag();
+  };
+
+  /**
+   * 按在前牌上（命中层）：挂按压态。快速开始按钮压在命中层之上，它的触摸不经过这里，
+   * 按钮按下去不会连带整张牌下沉。刚转过牌的 TURN_MS 内不给反馈——那一下点击本来就不认
+   * （见 ./turnGuard），给了反馈反而像是点得动
+   */
+  const onCardTouch = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1 || !settled()) return;
+    setPressed(true);
   };
 
   const frontZone = zoneById(front);
@@ -249,8 +315,14 @@ export default function CardDeck({
   return (
     <div
       className={`${styles.deck} ${leaving ? styles.deckLeaving : ''}`}
-      // 转牌过渡的时长从守卫常量来：样式表里的槽位位移读 var(--turn-ms)，两边只有一个出处
-      style={{ '--turn-ms': `${TURN_MS}ms` } as CSSProperties}
+      // 转牌过渡的时长从守卫常量来：样式表里的槽位位移读 var(--turn-ms)，两边只有一个出处。
+      // 松手回弹的时长同理，出处是 ./swipe 的 SNAP_MS
+      style={
+        {
+          '--turn-ms': `${TURN_MS}ms`,
+          '--snap-ms': `${SNAP_MS}ms`,
+        } as CSSProperties
+      }
     >
       <div className={styles.head}>
         <div className={styles.headTitle}>MCQ Test</div>
@@ -454,6 +526,9 @@ export default function CardDeck({
                       }
                       // 带印章的后牌：名字念「05 密卷，转到前位」，印章那句话放在描述里（前牌念的就是 closed 那句，不重复）
                       aria-description={stamp && !isFront ? stamp.label : undefined}
+                      // 触屏按压态只给前牌：后牌按下去是「转到前位」，牌自己还要滑过来，
+                      // 再叠一层下沉只会糊成一团
+                      onTouchStart={isFront ? onCardTouch : undefined}
                       onClick={(e) => {
                         // 转牌之后 TURN_MS 内指针点的不认：双击侧牌的第二下会落在滑过来的新前牌上。
                         // 键盘按的照常：鼠标点侧牌后焦点就停在这层上，紧接着按 Enter / 空格展开是有意的

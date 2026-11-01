@@ -31,6 +31,14 @@
   --slot-back-y: -12%;
   --slot-back-scale: 0.88;
   --viewport-pad: 30px;
+  /* 横滑跟手的景深系数（视差）：前牌 1、两张侧牌 0.8、第三层与更深那层 0.6。
+     手指推着前牌走，后面几层跟得越来越少——要上前的那张被让开得更多，退下去的那张被盖住更多，
+     牌堆读起来就有前后。全在 calc 里乘一下，不额外写 state、不多一次重渲染 */
+  --drag-side: 0.8;
+  --drag-back: 0.6;
+  /* 没过阈值松手时的回弹缓动：略过零点约一成再落定（同 .tilt 收手回正的那条）。
+     光效关时换成转牌同款的普通缓动，不过冲（见文件下方） */
+  --snap-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* 宽屏上 .viewport 比舞台宽：不许它的内容宽度把舞台的网格列撑开（列一宽，整块就偏右了） */
   min-width: 0;
@@ -356,13 +364,21 @@
 
 .slotRight {
   z-index: 1;
-  transform: translate3d(calc(var(--drag, 0px) + var(--slot-x)), var(--slot-y), 0)
+  transform: translate3d(
+      calc(var(--drag, 0px) * var(--drag-side) + var(--slot-x)),
+      var(--slot-y),
+      0
+    )
     scale(var(--slot-scale)) rotate(var(--slot-rot));
 }
 
 .slotLeft {
   z-index: 1;
-  transform: translate3d(calc(var(--drag, 0px) - var(--slot-x)), var(--slot-y), 0)
+  transform: translate3d(
+      calc(var(--drag, 0px) * var(--drag-side) - var(--slot-x)),
+      var(--slot-y),
+      0
+    )
     scale(var(--slot-scale)) rotate(calc(0deg - var(--slot-rot)));
 }
 
@@ -371,7 +387,7 @@
    z-index 0 让它待在两张侧牌之下 —— 露出的那道边才在最外圈。 */
 .slotBack {
   z-index: 0;
-  transform: translate3d(var(--drag, 0px), var(--slot-back-y), 0)
+  transform: translate3d(calc(var(--drag, 0px) * var(--drag-back)), var(--slot-back-y), 0)
     scale(var(--slot-back-scale));
 }
 
@@ -384,7 +400,7 @@
   z-index: 0;
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(var(--drag, 0px), var(--slot-back-y), 0)
+  transform: translate3d(calc(var(--drag, 0px) * var(--drag-back)), var(--slot-back-y), 0)
     scale(var(--slot-back-scale));
 }
 
@@ -398,9 +414,46 @@
   opacity: 0.52;
 }
 
-/* 跟手期间关掉补间，松手再交还 transition */
+/* 跟手期间关掉补间，松手再交还 transition。
+   手指直接操控，所以减动效 / 光效关也照样跟手（这是直接操作，不是动效）——
+   关掉的只是松手之后的那一下过冲，见 .releasing */
 .dragging .card {
   transition: none;
+}
+
+/* ---- 没过阈值松手：橡皮筋回位 ----
+   位移弹回零时略过零点约一成再落定（--snap-ease，与 .tilt 收手回正同一条缓动），
+   只过冲这一次：三次贝塞尔越过终点后单调回落，不会来回晃。
+   类名由 CardDeck 在这一次松手时挂上、补间走完即摘，所以键盘 ←→ 与点牌转牌仍走
+   .card 自己那条 var(--turn-ms) 的过渡，一点不受影响。
+   只改时长与缓动、不重写 transition：过渡的属性清单（transform / opacity / z-index）仍在 .card 那一处 */
+.releasing .card {
+  transition-duration: var(--snap-ms);
+  transition-timing-function: var(--snap-ease);
+}
+
+/* 光效关（lib/fx）：回位不过冲——换成转牌同款的普通缓动，时长不变（360ms 的短补间）。
+   位移本身照旧跟手：lib/fx 管的是装饰，不管直接操作的反馈 */
+:global(:root[data-fx='off']) .deck {
+  --snap-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* ---- 触屏按压态 ----
+   手指按在前牌上（命中层）时整牌下沉 2%：下沉放在倾斜层上，连它身上的两圈投影一起缩，
+   不会出现「牌缩了、影子没缩」。
+   只在没有悬停的设备上给——鼠标那一侧的反馈是倾斜与高光（useCardTilt 只在
+   (hover: hover) and (pointer: fine) 启用），桌面的现有效果一个字不改；倾斜层在触屏上
+   从不挂 transform，两者天然不会争同一个属性。
+   这一档里把倾斜层的补间从「收手回正」那条 560ms 的回弹换成按压该有的短补间：
+   按下与松开都 120ms，按下去立刻有反应、松开也不拖着慢慢长回来 */
+@media (hover: none) {
+  .viewport .tilt {
+    transition: transform 120ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .pressing .slotFront > .tilt {
+    transform: scale(0.98);
+  }
 }
 
 .coverBox {
@@ -916,12 +969,18 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* 伪元素要单列：.card / .tilt 的 transition: none 管不到 ::before / ::after。
-     倾斜与高光在减动效下由 useCardTilt 整个不开，这里把过渡也关掉，双保险 */
+     倾斜与高光在减动效下由 useCardTilt 整个不开，这里把过渡也关掉，双保险。
+     带限定的两条也要单列（`.releasing .card` 与触屏那档的 `.viewport .tilt` 特异性更高，
+     裸 .card / .tilt 的 transition: none 压不住它们）：松手不再过冲、位移直接复位；
+     触屏按压态仍在（手指按着就该有反应），只是瞬时切换、不补间。
+     跟手本身不在此列——那是直接操作，手指走到哪牌就在哪（见 .dragging） */
   .deck,
   .card,
   .card::after,
+  .releasing .card,
   .tilt,
   .tilt::before,
+  .viewport .tilt,
   .glare,
   .slotFront[data-tilting] .glare,
   .cover,
