@@ -64,10 +64,11 @@ export default function Calendar({ sessions, onStart }: Props) {
         className={styles.cal}
         style={{ '--cal-weeks': view.weeks } as CSSProperties}
         role="img"
+        // 只说练了多少天：连续天数就在旁边那行可见文字里，读屏不必听两遍
         aria-label={
           empty
             ? t.progress.calendarAriaEmpty(view.weeks)
-            : t.progress.calendarAria(view.weeks, view.activeDays, view.current, view.longest)
+            : t.progress.calendarAria(view.weeks, view.activeDays)
         }
       >
         <div className={styles.calMonths}>

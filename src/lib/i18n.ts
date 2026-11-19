@@ -215,8 +215,8 @@ const zh = {
     calendarTitle: '做题日历',
     calendarStreak: (current: number, longest: number) =>
       `当前连续 ${current} 天 · 最长 ${longest} 天`,
-    calendarAria: (weeks: number, days: number, current: number, longest: number) =>
-      `近 ${weeks} 周练了 ${days} 天，当前连续 ${current} 天，最长 ${longest} 天`,
+    // 连续天数由旁边那行可见文字（calendarStreak）负责，这里不重复一遍
+    calendarAria: (weeks: number, days: number) => `近 ${weeks} 周练了 ${days} 天`,
     calendarAriaEmpty: (weeks: number) => `近 ${weeks} 周还没有练习记录`,
     calendarDay: (date: string, sessions: number, questions: number) =>
       `${date} · ${sessions} 场 · ${questions} 题`,
@@ -556,8 +556,8 @@ const en: Strings = {
     calendarTitle: 'Practice calendar',
     calendarStreak: (current: number, longest: number) =>
       `${current}-day streak · longest ${longest}`,
-    calendarAria: (weeks: number, days: number, current: number, longest: number) =>
-      `Practised on ${days} days in the last ${weeks} weeks; current streak ${current} days, longest ${longest} days`,
+    calendarAria: (weeks: number, days: number) =>
+      `Practised on ${days} days in the last ${weeks} weeks`,
     calendarAriaEmpty: (weeks: number) => `No practice in the last ${weeks} weeks`,
     calendarDay: (date: string, sessions: number, questions: number) =>
       `${date} · ${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${questions} ${

@@ -552,13 +552,19 @@ test('the calendar is one image with a summary label, not 182 tab stops', () => 
   assert.ok(block, '整块日历不见了');
   assert.equal(block.props.role, 'img', '整块一个 role="img"');
 
-  // aria-label 概括：练了几天、当前连续、最长
+  // aria-label 概括：近 N 周练了 M 天。连续天数归旁边那行可见文字，读屏不该听两遍
   const view = calendarView(sessions, { weeks: CALENDAR_WEEKS });
-  assert.equal(
-    block.props['aria-label'],
-    DICT.zh.progress.calendarAria(view.weeks, view.activeDays, view.current, view.longest),
-  );
+  assert.equal(block.props['aria-label'], DICT.zh.progress.calendarAria(view.weeks, view.activeDays));
   assert.match(block.props['aria-label'], /近 26 周/);
+  const streak = DICT.zh.progress.calendarStreak(view.current, view.longest);
+  assert.equal(textOf(byClass(tree, 'sectionSub')), streak, '连续天数得有一处可见的出口');
+  for (const word of ['连续', '最长']) {
+    assert.equal(
+      block.props['aria-label'].includes(word),
+      false,
+      `概括里不该再出现「${word}」：旁边那行已经说了`,
+    );
+  }
 
   // 格子：一天一格，全是不可聚焦的 span，没有 tabIndex、没有点击
   const cells = gridCells(tree);
@@ -1018,10 +1024,13 @@ test('both dictionaries name the calendar, interpolate its numbers and read as t
       assert.ok(p[key]?.trim().length > 0, `${lang} 的 ${key} 是空的`);
     }
     assert.match(p.calendarStreak(5, 12), /5[\s\S]*12/, `${lang} 的连续天数要写出两个数`);
-    const aria = p.calendarAria(26, 34, 5, 12);
-    for (const piece of ['26', '34', '5', '12']) {
+    // 概括只说「近 N 周练了 M 天」；连续天数由 calendarStreak 那行可见文字负责
+    assert.equal(p.calendarAria.length, 2, `${lang} 的概括不该再收连续天数`);
+    const aria = p.calendarAria(26, 34);
+    for (const piece of ['26', '34']) {
       assert.ok(aria.includes(piece), `${lang} 的概括漏了 ${piece}`);
     }
+    assert.equal(p.calendarAria(26, 34, 5, 12), aria, `${lang} 的概括不该因为多传参数而变`);
     assert.equal(p.calendarAriaEmpty(26).includes('26'), true);
     const day = p.calendarDay('2026-10-31', 3, 47);
     for (const piece of ['2026-10-31', '3', '47']) {
