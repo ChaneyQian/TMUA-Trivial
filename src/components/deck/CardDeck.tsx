@@ -250,8 +250,12 @@ export default function CardDeck({
      纵向滚动由 .viewport 的 touch-action: pan-y 交还浏览器，本来就不需要拦。 */
   const onTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 1) {
+      // 第二根手指按下来（多指缩放之类）：这次手势不要了。位移也得复位——
+      // 只把起点丢掉的话，牌会冻在刚才跟手的那个偏移上，直到下一次手势才回零（交叉审查 2026-11-19）。
+      // 不带 snap，同 onTouchCancel：这不是一次「松手」，不该弹
       touchRef.current = null;
       setPressed(false);
+      clearDrag();
       return;
     }
     const t = e.touches[0];

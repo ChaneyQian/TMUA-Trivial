@@ -293,10 +293,21 @@ test('committing a turn carries on from where the finger let go: the drag is cle
   // 没横滑过（纵向滚动、或压根没出死区）：不挂回弹，位移本来就是零
   assert.match(clearCall.args, /axis === 'x'/, '只有真横滑过的那次松手才回弹');
 
-  // 手势被系统收走（来电、多指）：直接复位，不弹
+  // 手势被系统收走（来电）：直接复位，不弹
   const cancel = fnBody(namedFn(deck, 'onTouchCancel'));
   const [cancelClear] = calls(cancel, clear);
   assert.ok(cancelClear && cancelClear.args === '', 'touchcancel 该直接复位（不传 snap）');
+
+  // 第二根手指按下来（多指缩放）：这次手势不要了，位移也要复位、按压也要撤——
+  // 只丢起点的话牌会冻在刚才的偏移上，直到下一次手势才回零
+  const start = fnBody(namedFn(deck, 'onTouchStart'));
+  const many = start.slice(0, start.indexOf('return;') + 'return;'.length);
+  assert.match(many, /touches\.length !== 1/, 'onTouchStart 的第一支就该是多指');
+  const [manyClear] = calls(many, clear);
+  assert.ok(manyClear && manyClear.args === '', '多指那一支该直接复位（不传 snap）');
+  const setterName = deck.match(/const (\w+) = \(on: boolean\) => \{[^;]*classList\.toggle\(styles\.pressing, on\)/)?.[1];
+  assert.ok(setterName, '找不到按压态的开关');
+  assert.match(many, new RegExp(`${setterName}\\(false\\)`), '多指那一支该撤掉按压态');
 
   // 键盘转牌也走同一条复位，且不带回弹——键盘与点击的补间一点不受这批改动影响
   const [rotateClear] = calls(fnBody(namedFn(deck, 'rotate')), clear);
