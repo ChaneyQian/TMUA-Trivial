@@ -289,10 +289,10 @@ test('review scope takes in the sealed slice only while it is unlocked and open'
   assert.equal(validCompletedCount(SCOPE, records), 4, '诊断题不算，其余（含密卷、reserved）都算');
 });
 
-test('the shipped sealed pool holds 145 questions: TMUA 101 and MAT 44', () => {
+test('the shipped sealed pool holds 146 questions: TMUA 102 and MAT 44', () => {
   const pool = indexForLibraryMode(readExamIndex(), 'sealed');
-  assert.equal(pool.length, 145);
-  assert.equal(pool.filter((entry) => entry.db === 'TMUA').length, 101);
+  assert.equal(pool.length, 146);
+  assert.equal(pool.filter((entry) => entry.db === 'TMUA').length, 102);
   assert.equal(pool.filter((entry) => entry.db === 'MAT').length, 44);
   assert.deepEqual([...new Set(pool.map((entry) => entry.db))].sort(), ['MAT', 'TMUA'], '题库按钮只有 TMUA / MAT / 混合');
 });
