@@ -293,6 +293,32 @@ test('the longest streak is measured inside the window, and the source owns up t
   assert.match(lib, /偏小/);
 });
 
+test('records dated after today are left out of the numbers, not just out of the picture', () => {
+  // 时钟跑快的设备、或手改过的导入文件会带来「明天」的场次。那些格子是占位格、画不出东西，
+  // 数字要是把它们算进去，就成了「说练了 3 天、画面上只有 1 格」
+  const now = at(2026, 10, 28, 15, 0); // 周三
+  const ahead = [
+    session(at(2026, 10, 28, 10, 0), { answered: 12 }), // 今天，算
+    session(at(2026, 10, 29, 10, 0), { answered: 12 }), // 明天，不算
+    session(at(2026, 10, 30, 10, 0), { answered: 12 }), // 后天，不算
+    session(at(2026, 11, 20, 10, 0), { answered: 12 }), // 窗口之外的将来，本来就看不见
+  ];
+  const view = calendarView(ahead, { now, weeks: 4 });
+  assert.equal(view.activeDays, 1, '只有今天那一天算数');
+  assert.equal(view.current, 1);
+  assert.equal(view.longest, 1, '明天后天不许把连续数接长');
+
+  const future = view.days.filter((day) => day.future);
+  assert.ok(future.length >= 2, '这一周今天之后还有格子');
+  for (const day of future) {
+    assert.equal(day.sessions, 0, `${day.key} 这格是占位格，不该报出场次`);
+    assert.equal(day.questions, 0);
+    assert.equal(day.level, 0);
+  }
+  // 画面与数字对得上：着色的格子数恰好等于 activeDays
+  assert.equal(view.days.filter((day) => day.level > 0).length, view.activeDays);
+});
+
 test('empty records draw an empty half year instead of NaN', () => {
   const view = calendarView([], { now: at(2026, 10, 31, 15, 0) });
   assert.equal(view.weeks, CALENDAR_WEEKS);

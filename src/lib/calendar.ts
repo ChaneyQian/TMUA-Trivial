@@ -195,7 +195,10 @@ export function calendarView(
   let longest = 0;
   for (let i = 0; i < columns * 7; i++) {
     const key = dayKey(cursor);
-    const tally = tallies.get(key);
+    const future = key > todayKey;
+    // 日期晚于今天的记录一律不计（设备时钟跑快、或导入了手改过的文件）：那些格子是占位格，
+    // 画不出任何东西，数字却会把它们算进去——「说练了 3 天、画面上只有 1 格」
+    const tally = future ? undefined : tallies.get(key);
     const count = tally?.sessions ?? 0;
     const questions = tally?.questions ?? 0;
     if (count > 0) {
@@ -212,7 +215,7 @@ export function calendarView(
       questions,
       level: intensity(questions),
       today: key === todayKey,
-      future: key > todayKey,
+      future,
     });
     cursor.setDate(cursor.getDate() + 1);
   }
