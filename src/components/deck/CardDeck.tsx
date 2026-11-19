@@ -161,8 +161,10 @@ export default function CardDeck({
   const trackDrag = (px: number) => {
     const node = stackRef.current;
     if (!node) return;
-    // 上一次松手的回弹还没走完就又被抓住：撤掉回弹，位移交还手指
-    clearSnap(node);
+    // 上一次松手的回弹还没走完就又被抓住：撤掉回弹，位移交还手指。
+    // 先看定时器再动类名——有定时器排着 ⟺ .releasing 挂着（两者只在 clearSnap 里一起动），
+    // 跟手是逐帧的，不必每帧都去碰一次 class（交叉审查 2026-11-19）
+    if (snapRef.current) clearSnap(node);
     node.classList.add(styles.dragging);
     node.style.setProperty('--drag', `${px}px`);
   };
