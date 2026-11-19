@@ -22,7 +22,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SRC = process.env.GMAT_SRC || path.join('D:\\Obsidian\\repo\\题库', 'GMAT');
+const SRC = process.env.GMAT_SRC || path.join('D:\\Obsidian repo\\题库', 'GMAT');
 const DST = path.join(ROOT, 'data', 'GMAT');
 
 // qid = YYYY DB P QQ SS（见题库端 Qid 方案）

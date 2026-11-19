@@ -5,7 +5,7 @@
 // 所以这里按「有没有 qid frontmatter」过滤：没有 qid 的 md 一律不同步。
 // 图片与其它资源照常同步，只有同步软件的残留文件（见 isJunk）除外。
 //
-// 用法：npm run sync            （默认源 D:\Obsidian\repo\题库）
+// 用法：npm run sync            （默认源 D:\Obsidian repo\题库）
 //       BANK_SRC=... npm run sync
 
 import fs from 'fs';
@@ -13,7 +13,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SRC = process.env.BANK_SRC || 'D:\\Obsidian\\repo\\题库';
+const SRC = process.env.BANK_SRC || 'D:\\Obsidian repo\\题库';
 // DATA_OUT 只给测试用：合成源目录不该往真的 data\ 里镜像
 const DST = process.env.DATA_OUT ? path.resolve(process.env.DATA_OUT) : path.join(ROOT, 'data');
 // 'TMUA Mock' 是源里的独立顶层库（原先嵌在 TMUA/Mock 下，2026-08 提升出来）。

@@ -28,5 +28,5 @@ TMUA MAT Style Problem (后续书的题目会入库+Euclid改编)
 
 ---
 Diagnostic Test 预计使用，暂未完成切题化处理
-D:\Obsidian\repo\题库\GMAT
+D:\Obsidian repo\题库\GMAT
 

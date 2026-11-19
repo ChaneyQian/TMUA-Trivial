@@ -42,7 +42,7 @@ npm start          # http://localhost:3210
 题源仓库改动后，用 `npm run sync` 全量同步到 `data/`（镜像语义，源里删掉的这边也删）。
 它按「frontmatter 有没有 `qid`」过滤：没有 `qid` 的 md 是工作笔记而非题目，不会同步进来——
 那些笔记常含本机绝对路径与 Obsidian 双链，不适合进公开仓库。源目录默认
-`D:\Obsidian\repo\题库`，可用 `BANK_SRC` 覆盖。
+`D:\Obsidian repo\题库`，可用 `BANK_SRC` 覆盖。
 
 想接自己的题库，设环境变量 `BANK_PATH` 指到同结构的目录再构建即可。
 
