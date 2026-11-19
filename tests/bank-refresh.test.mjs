@@ -36,8 +36,8 @@ test('static bank separates refreshed TMUA Mock and keeps expanded pools behind 
   const index = JSON.parse(fs.readFileSync(path.join(outputDir, 'index.json'), 'utf8'));
   const counts = Object.groupBy(index, (entry) => entry.db);
 
-  // 360 道真题 + 2024/2025 回忆题 75 道（回忆题落 hidden）
-  assert.equal(counts.TMUA?.length, 441);
+  // 360 道真题 + 2024/2025 回忆题 101 道 + 2026 Jan 1 道 + 2026 Oct 36 道（回忆题落 hidden）
+  assert.equal(counts.TMUA?.length, 498);
   // Mock 已从 TMUA/Mock 提升为源里的独立顶层库，并扩充了 BeyondHorizon / Zetta 几套
   assert.equal(counts.TMUA_MOCK?.length, 1321);
   assert.equal(counts.ECAA?.length, 123);
@@ -60,12 +60,12 @@ test('static bank separates refreshed TMUA Mock and keeps expanded pools behind 
   assert.equal(index.find((entry) => entry.qid === 20132101211101)?.db, 'TMUA_MOCK');
 
   const hidden = index.filter((entry) => entry.hidden);
-  assert.equal(hidden.length, 1545);
+  assert.equal(hidden.length, 1602);
   assert.equal(hidden.filter((entry) => entry.db === 'TMUA_MOCK').length, 1321);
   // 1996–2006 的 99 道 + 2024/2025 回忆题的 44 道
   assert.equal(hidden.filter((entry) => entry.db === 'MAT').length, 143);
   // TMUA 自 24/25 回忆题起也有 hidden 卷了；仍无 hidden 的只剩 SMC / ECAA
-  assert.equal(hidden.filter((entry) => entry.db === 'TMUA').length, 81);
+  assert.equal(hidden.filter((entry) => entry.db === 'TMUA').length, 138);
   assert.equal(hidden.some((entry) => entry.db === 'SMC' || entry.db === 'ECAA'), false);
   assert.equal(index.find((entry) => entry.qid === 20132101202101)?.hidden, true);
   assert.equal(index.find((entry) => entry.qid === 20132101202101)?.db, 'TMUA_MOCK');
@@ -73,11 +73,12 @@ test('static bank separates refreshed TMUA Mock and keeps expanded pools behind 
   assert.equal(index.find((entry) => entry.qid === 20060300101)?.hidden, true);
   assert.equal(index.find((entry) => entry.qid === 20070300101)?.hidden, undefined);
 
-  // 05 密卷（2026-10-08）：TMUA 2024 Recall 41 + 2025 CN Recall 34 + 2025 Misc 5，MAT 2024 24 + 2025 20。
-  // 全部也在 hidden 里（TMUA 那 81 道里只差 2026 Jan Misc 那一道）
+  // 05 密卷：TMUA 2024 Recall 54 + 2025 CN Recall 36 + 2025 Misc 11，MAT 2024 24 + 2025 20。
+  // （2026-11 只有题干的回忆题补了自撰选项转为选择题，41 / 34 / 5 → 54 / 36 / 11。）
+  // 全部也在 hidden 里（TMUA 那 138 道里只差 2026 Jan 1 道 + 2026 Oct 36 道，2026 不封）
   const sealed = index.filter((entry) => entry.sealed);
-  assert.equal(sealed.length, 124);
-  assert.equal(sealed.filter((entry) => entry.db === 'TMUA').length, 80);
+  assert.equal(sealed.length, 145);
+  assert.equal(sealed.filter((entry) => entry.db === 'TMUA').length, 101);
   assert.equal(sealed.filter((entry) => entry.db === 'MAT').length, 44);
   assert.equal(sealed.every((entry) => entry.hidden), true);
 });

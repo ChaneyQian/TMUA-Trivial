@@ -32,6 +32,7 @@ $$ \mathbf{H} \quad \text{I, II and III} $$
 ### AI备注
 来源：tmua.io 社区卷 `community__euclid__p2`，作者 **Euclid**（站点标题：Euclid Sample Paper 2）。
 第三方录入的第三方模拟卷，**非官方真题，未经原卷核对**；站点不提供解析，`## 解析` 待补。
+- 相近题（同一设定，数据或问法不同）：[[TMUA/2025/25-Q49|TMUA 25-Q49]]——二次式逐层嵌套后数相异实根。
 
 ## 答案
 F

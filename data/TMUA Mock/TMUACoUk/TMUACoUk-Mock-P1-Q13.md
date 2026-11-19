@@ -30,6 +30,7 @@ $$ \mathbf{F} \quad 16 $$
 ### AI备注
 来源：tmua.io 社区卷 `community__tmua-co-uk__p1`，作者 **tmua.co.uk**（站点标题：tmua.co.uk TMUA Mock Paper 1）。
 第三方录入的第三方模拟卷，**非官方真题，未经原卷核对**；站点不提供解析，`## 解析` 待补。
+- 相近题（同一设定，数据或问法不同）：[[TMUA/2025/25-Q49|TMUA 25-Q49]]、[[MAT/2023/23-Q1D|MAT 23-Q1D]]——逐层嵌套平方方程数相异实根。
 
 ## 答案
 D

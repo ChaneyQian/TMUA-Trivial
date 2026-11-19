@@ -1,7 +1,7 @@
 ---
 database: TMUA
 qid: 20260200100
-id: 26-Q1
+id: 26Jan-Q1
 paper: TMUA 2026 Jan Misc
 year: 2026
 number: Q1
@@ -36,6 +36,8 @@ $$\mathbf{F} \quad \text{It cannot be determined uniquely without the value of }
 ### AI备注
 - 来源：网上截图（原题号 **20**），出处不明，排版像官方卷但**无从核实**是否为 2026 年 1 月考题。原图 `TMUA MD/figs/TMUA-2026-Jan-misc/src/Pasted image 20260913204019.png`。
 - 答案 **C 级**：无答案键，统筹者自解，另随机构造 6 条满足题设的三次曲线，数值求根确认恰两相异实根且 $p + q = -\frac{b}{3a}$。
+- 相近题（同一设定，数据或问法不同）：[[TMUA/2024/24-Q14|24-Q14]]——同为「三次函数在 y 轴上有驻点（即一次项系数为 0）」；24-Q14 求 3 相异根时 q 的范围，26Jan-Q1 求两个 x 截距之和。
+- 相近题（同一设定，数据或问法不同）：[[TMUA/2024/24-Q23|24-Q23]]——同为「一般三次 ax³+bx²+cx+d 的驻点与系数的关系」；一问驻点异号的充要条件，一由驻点落在 y 轴求两根之和。
 
 ## 答案
 E
