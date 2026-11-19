@@ -221,13 +221,13 @@
   font-size: 0.66rem;
 }
 
+/* 图例的色块只给尺寸，长相一律借 .calDay 与 .calLvN——格子是什么样，图例就是什么样。
+   在这里再写一次 background / border 会把整条色阶盖成一片底色：它写在 .calLv1–4 之后，
+   特异性又相同（都是单个类），层叠上赢的是它（交叉审查实测，三套主题五格全是底色） */
 .calKey {
+  flex: 0 0 auto;
   width: 10px;
   height: 10px;
-  box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  background: var(--surface-alt);
 }
 
 /* 空态的下一步（§17-B4）：按钮挨着那句引导，不另起一段 */

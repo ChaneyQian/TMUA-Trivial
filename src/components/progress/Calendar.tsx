@@ -112,7 +112,10 @@ export default function Calendar({ sessions, onStart }: Props) {
           {[0, 1, 2, 3, 4].map((level) => (
             <span
               key={level}
-              className={[styles.calKey, styles[`calLv${level}`]].filter(Boolean).join(' ')}
+              // 和格子同一套类：底色与四档都由 .calDay / .calLvN 画，.calKey 只管尺寸
+              className={[styles.calDay, styles.calKey, styles[`calLv${level}`]]
+                .filter(Boolean)
+                .join(' ')}
             />
           ))}
           {t.progress.calendarLegendHigh}

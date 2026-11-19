@@ -17,7 +17,16 @@ import {
 } from '../src/lib/calendar.ts';
 import { fmtDate } from '../src/lib/progress.ts';
 import { DICT } from '../src/lib/i18n.ts';
-import { cascade, evalLength, parseRules, stripComments } from './helpers/css-rules.mjs';
+import {
+  cascade,
+  cmpSpec,
+  compounds,
+  declarations,
+  evalLength,
+  parseRules,
+  specificity,
+  stripComments,
+} from './helpers/css-rules.mjs';
 import { attrValue, code, effects, jsxOpening } from './helpers/source.mjs';
 
 // 做题日历（Design §28，P12）。这一组盯：
@@ -371,6 +380,11 @@ function walk(node, pick, out = []) {
 }
 const byClass = (tree, cls) =>
   walk(tree, (n) => String(n.props?.className ?? '').split(/\s+/).includes(cls));
+/** 只数格子。图例的色块也挂 .calDay（长相同源），所以查格子必须限定在网格里面 */
+const gridCells = (tree) => {
+  const [grid] = byClass(tree, 'calGrid');
+  return grid ? byClass(grid, 'calDay') : [];
+};
 const textOf = (node) =>
   Array.isArray(node)
     ? node.map(textOf).join('')
@@ -403,7 +417,7 @@ test('the calendar is one image with a summary label, not 182 tab stops', () => 
   assert.match(block.props['aria-label'], /近 26 周/);
 
   // 格子：一天一格，全是不可聚焦的 span，没有 tabIndex、没有点击
-  const cells = byClass(tree, 'calDay');
+  const cells = gridCells(tree);
   assert.equal(cells.length, CALENDAR_WEEKS * 7, '26 × 7 格');
   for (const cell of cells) {
     assert.equal(cell.type, 'span');
@@ -442,7 +456,7 @@ test('every past cell carries its date, session count and question count on hove
   ];
   const { tree } = render({ sessions });
   const view = calendarView(sessions, { weeks: CALENDAR_WEEKS });
-  const cells = byClass(tree, 'calDay');
+  const cells = gridCells(tree);
   const titles = cells.map((cell) => cell.props.title);
 
   // 练过的那几天：日期 · 场次 · 题数
@@ -482,7 +496,7 @@ test('every past cell carries its date, session count and question count on hove
 
 test('today is outlined, and the rest of this week is left blank', () => {
   const { tree } = render({ sessions: [session(daysAgo(0), { answered: 5 })] });
-  const cells = byClass(tree, 'calDay');
+  const cells = gridCells(tree);
   const today = byClass(tree, 'calToday');
   assert.equal(today.length, 1, '只能有一格描边');
   const atToday = cells.findIndex((cell) => cell === today[0]);
@@ -504,7 +518,7 @@ test('the empty state still draws the grid, says what to do and offers the next 
   const { tree } = render({ sessions: [], onStart: () => started++ });
 
   // 空格子照画
-  assert.equal(byClass(tree, 'calDay').length, CALENDAR_WEEKS * 7);
+  assert.equal(gridCells(tree).length, CALENDAR_WEEKS * 7);
   // 概括换成「还没有练习记录」，别念一串 0
   const [block] = byClass(tree, 'cal');
   assert.equal(block.props['aria-label'], DICT.zh.progress.calendarAriaEmpty(CALENDAR_WEEKS));
@@ -566,7 +580,7 @@ test('the column count follows the viewport, and the listener is taken back down
   // 列数是真的喂给了 CSS：换一档，自定义属性与格子数跟着变
   const narrow = render({ sessions: [], weeks: 14 });
   assert.equal(byClass(narrow.tree, 'cal')[0].props.style['--cal-weeks'], 14);
-  assert.equal(byClass(narrow.tree, 'calDay').length, 14 * 7);
+  assert.equal(gridCells(narrow.tree).length, 14 * 7);
   assert.match(byClass(narrow.tree, 'cal')[0].props['aria-label'], /近 14 周/);
 });
 
@@ -706,6 +720,85 @@ test('the five levels deepen monotonically and level 1 separates from level 0 in
     assert.ok(ring >= 3, `${theme} 主题下今天那圈描边只有 ${ring.toFixed(2)} : 1`);
   }
   assert.ok(figures.length > 0);
+});
+
+/**
+ * 一个「只有类名、没有祖先、没有状态」的元素在样式表里的**有效层叠**：顶格规则里，
+ * 选择器是单个复合选择器、限定条件又全在这些类名里的，按（特异性，源序）取胜出的那条。
+ * 与浏览器同口径，所以它抓得住「后写的同特异性规则把前面的盖掉」——只比对 className
+ * 的断言对这类 bug 是瞎的（图例五个色块挂着 calLv1–4，却全被写在后面的 .calKey 盖成了底色）。
+ */
+function effectiveStyle(css, classes) {
+  const want = new Set(classes);
+  const winners = new Map();
+  for (const rule of parseRules(stripComments(css))) {
+    if (rule.at !== null) continue;
+    for (const selector of rule.selector.split(',')) {
+      const parts = compounds(selector);
+      if (parts.length !== 1) continue;
+      const quals = [...parts[0].quals];
+      if (quals.length === 0) continue;
+      if (!quals.every((q) => q.startsWith('.') && want.has(q.slice(1)))) continue;
+      const spec = specificity(selector);
+      for (const [prop, value] of declarations(rule.body)) {
+        const current = winners.get(prop);
+        const order = current ? cmpSpec(spec, current.spec) : 1;
+        if (!current || order > 0 || (order === 0 && rule.start > current.start)) {
+          winners.set(prop, { value, spec, start: rule.start });
+        }
+      }
+    }
+  }
+  return Object.fromEntries([...winners].map(([prop, { value }]) => [prop, value]));
+}
+
+test('the effective-cascade helper picks the same winner the browser would', () => {
+  // 同特异性：写在后面的赢
+  assert.equal(effectiveStyle('.a { background: red; } .b { background: blue; }', ['a', 'b']).background, 'blue');
+  assert.equal(effectiveStyle('.b { background: blue; } .a { background: red; }', ['a', 'b']).background, 'red');
+  // 特异性更高的赢，不论先后
+  assert.equal(
+    effectiveStyle('.a.b { background: green; } .b { background: blue; }', ['a', 'b']).background,
+    'green',
+  );
+  // 元素身上没有的类不参与
+  assert.equal(effectiveStyle('.a { background: red; } .c { background: pink; }', ['a']).background, 'red');
+  // 带祖先的规则不算（这个元素没有祖先语境）
+  assert.equal(effectiveStyle('.x .a { background: pink; }', ['a']).background, undefined);
+});
+
+test('the legend swatches really paint the five steps, not five copies of the empty cell', () => {
+  const css = fs.readFileSync(CSS, 'utf8');
+  const component = code(fs.readFileSync(COMPONENT, 'utf8'));
+
+  // 图例的色块挂的是和格子同一套类
+  assert.match(component, /styles\.calDay, styles\.calKey, styles\[`calLv\$\{level\}`\]/);
+
+  // 有效层叠：五格各画各的一档，且与格子上同一档逐字相同
+  const swatch = (level) =>
+    effectiveStyle(css, level === 0 ? ['calDay', 'calKey'] : ['calDay', 'calKey', `calLv${level}`]);
+  const cell = (level) => effectiveStyle(css, level === 0 ? ['calDay'] : ['calDay', `calLv${level}`]);
+  const painted = [0, 1, 2, 3, 4].map((level) => swatch(level).background);
+
+  assert.equal(painted[0], 'var(--surface-alt)', '0 档的色块就是空格子的底色');
+  assert.equal(painted[4], 'var(--accent)', '满档的色块是整块区色');
+  for (const level of [0, 1, 2, 3, 4]) {
+    assert.equal(painted[level], cell(level).background, `第 ${level} 档的色块和格子画得不一样`);
+  }
+  assert.equal(new Set(painted).size, 5, `五个色块里有重样的：${painted.join(' | ')}`);
+  assert.equal(
+    painted.filter((value) => value === 'var(--surface-alt)').length,
+    1,
+    '只有 0 档该是底色——其余几格被谁盖成底色了',
+  );
+
+  // 根因守卫：.calKey 只管尺寸。它写在 .calLv1–4 之后、特异性又相同，
+  // 一旦在这里声明长相，层叠上赢的就是它
+  const key = cascade(css, '.calKey');
+  for (const prop of ['background', 'background-color', 'border', 'border-color']) {
+    assert.equal(key[prop], undefined, `.calKey 不该声明 ${prop}：它会把整条色阶盖掉`);
+  }
+  assert.ok(key.width && key.height, '.calKey 还是要给尺寸的');
 });
 
 test('the fade runs once and stops dead under reduced motion or with the fx switch off', () => {
