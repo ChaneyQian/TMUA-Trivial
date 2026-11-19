@@ -293,6 +293,37 @@ test('the longest streak is measured inside the window, and the source owns up t
   assert.match(lib, /偏小/);
 });
 
+test('a day whose sessions answered nothing does not count as a day practised', () => {
+  // 开了一场一题没答就退出去：格子是 0 档、画面上看不出来，连续天数不该被它接下去。
+  // 场次数仍要留着——开过这一场是事实，悬停提示照旧写「N 场 · 0 题」
+  const now = at(2026, 10, 28, 15, 0);
+  const blank = session(at(2026, 10, 27, 10, 0), { n: 20, answered: 0 });
+  const real = (offset, answered = 12) =>
+    session(at(2026, 10, 28 - offset, 10, 0), { answered });
+
+  const view = calendarView([real(0), blank, real(2), real(3)], { now, weeks: 4 });
+  const day = (key) => view.days.find((d) => d.key === key);
+  assert.equal(day('2026-10-27').sessions, 1, '场次照记');
+  assert.equal(day('2026-10-27').questions, 0);
+  assert.equal(day('2026-10-27').level, 0, '0 题就是 0 档');
+  assert.equal(view.activeDays, 3, '那一天不算练过');
+  assert.equal(view.current, 1, '连续到今天为止——昨天没答题，断了');
+  assert.equal(view.longest, 2, '最长的是前天与大前天那两天');
+
+  // 整份记录都是 0 题：一天也没练过
+  const nothing = calendarView([blank, session(at(2026, 10, 26, 9, 0), { answered: 0 })], {
+    now,
+    weeks: 4,
+  });
+  assert.equal(nothing.activeDays, 0);
+  assert.equal(nothing.current, 0);
+  assert.equal(nothing.longest, 0);
+  assert.equal(nothing.days.filter((d) => d.sessions > 0).length, 2, '场次还在，只是不算练过');
+
+  // 三个数与画面同源：着色的格子数恰好等于 activeDays
+  assert.equal(view.days.filter((d) => d.level > 0).length, view.activeDays);
+});
+
 test('records dated after today are left out of the numbers, not just out of the picture', () => {
   // 时钟跑快的设备、或手改过的导入文件会带来「明天」的场次。那些格子是占位格、画不出东西，
   // 数字要是把它们算进去，就成了「说练了 3 天、画面上只有 1 格」

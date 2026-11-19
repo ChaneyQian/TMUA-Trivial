@@ -10,9 +10,14 @@
 //   - 一天的「场次数」＝落在这一天的 SessionRecord 条数；「题数」＝这些场 `answered` 的和。
 //     用 answered 不用 n：抽了 20 题只答了 6 题，日历该说 6 题。
 //   - 强度 0 档＝一场没练；1–4 档按当天题数分（INTENSITY_STEPS）。
+//   - **「练过的一天」＝当天答过题**（主控裁定 2026-11-19）：开了一场一题没答就退出去的日子，
+//     格子是 0 档、画面上看不出来，所以不计入 activeDays / 当前连续 / 最长连续。
+//     场次数照旧留着，悬停提示仍写「N 场 · 0 题」——开过这一场是事实，只是没练。
 //   - 当前连续天数从今天往回数；今天还没练但昨天练了，就从昨天往回数、不清零——
 //     白天还没开始练，不该先把人的连胜抹掉。
 //   - 最长连续只在窗口内数（weeks 列 × 7 天）。
+//   - 日期晚于今天的记录一概不算（主控裁定 2026-11-19）：设备时钟跑快、或导入了手改过的文件
+//     会带来「明天」的场次，那些格子是占位格、画不出东西，算进去就成了「说练了 3 天、画面只有 1 格」。
 //
 // 两处会让数字偏小，界面上不解释（说了也无从补救）：
 //   1. `records.s` 只留最近 MAX_SESSIONS = 200 场（lib/records.ts）。练得密的人，窗口左半段
@@ -201,7 +206,11 @@ export function calendarView(
     const tally = future ? undefined : tallies.get(key);
     const count = tally?.sessions ?? 0;
     const questions = tally?.questions ?? 0;
-    if (count > 0) {
+    // 「练过的一天」＝当天**答过题**。开了一场一题没答就退出去（或整场跳过统计），
+    // 格子是 0 档、画面上看不出来，不该把连续天数接下去（主控裁定）。
+    // 场次数仍然留在 sessions 里，悬停提示照旧写「N 场 · 0 题」
+    const active = questions > 0;
+    if (active) {
       activeDays += 1;
       run += 1;
       if (run > longest) longest = run;
@@ -220,11 +229,12 @@ export function calendarView(
     cursor.setDate(cursor.getDate() + 1);
   }
 
-  // 当前连续：今天练了就从今天往回数，今天还没练就从昨天起（不清零）
+  // 当前连续：今天练了就从今天往回数，今天还没练就从昨天起（不清零）。
+  // 判据与 activeDays / longest 同源——都看「当天答过题没有」，不看开过几场
   let at = days.findIndex((day) => day.today);
-  if (at >= 0 && days[at].sessions === 0) at -= 1;
+  if (at >= 0 && days[at].questions === 0) at -= 1;
   let current = 0;
-  while (at >= 0 && days[at].sessions > 0) {
+  while (at >= 0 && days[at].questions > 0) {
     current += 1;
     at -= 1;
   }
