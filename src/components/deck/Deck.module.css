@@ -426,10 +426,13 @@
    只过冲这一次：三次贝塞尔越过终点后单调回落，不会来回晃。
    类名由 CardDeck 在这一次松手时挂上、补间走完即摘，所以键盘 ←→ 与点牌转牌仍走
    .card 自己那条 var(--turn-ms) 的过渡，一点不受影响。
-   只改时长与缓动、不重写 transition：过渡的属性清单（transform / opacity / z-index）仍在 .card 那一处 */
+   只改时长与缓动、不重写 transition：过渡的属性清单（transform / opacity / z-index）仍在 .card 那一处。
+   两条都写成三项，逐项对着 .card 那张清单——单值会按属性数循环套到每一项上，
+   层级那一项就会从「0s 延到中点的硬切」变成「0.36s 的补间 + 过冲缓动」（交叉审查 2026-11-19）。
+   层级保持 0s / ease：它是用来在转牌正中翻面的，补间它只会让两张牌在中途谁压谁说不清 */
 .releasing .card {
-  transition-duration: var(--snap-ms);
-  transition-timing-function: var(--snap-ease);
+  transition-duration: var(--snap-ms), var(--snap-ms), 0s;
+  transition-timing-function: var(--snap-ease), var(--snap-ease), ease;
 }
 
 /* 光效关（lib/fx）：回位不过冲——换成转牌同款的普通缓动，时长不变（360ms 的短补间）。

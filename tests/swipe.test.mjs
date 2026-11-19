@@ -51,8 +51,27 @@ function bezierY(y1, y2, t) {
   return 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t;
 }
 
+/** 按顶层逗号切开（括号里的逗号不切）：'a, cubic-bezier(0, 1, 0, 1), c' → 三项 */
+function commaList(value) {
+  const parts = [];
+  let depth = 0;
+  let current = '';
+  for (const ch of String(value ?? '')) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) {
+      parts.push(current.trim());
+      current = '';
+    } else current += ch;
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+}
+
 /** 'cubic-bezier(0.34, 1.56, 0.64, 1)' → { peak: 最大进度, crossings: 越过终点的次数 } */
 function easingShape(value) {
+  // 关键字缓动（ease / linear / ease-out…）的进度一律在 0–1 之间，不过冲
+  if (!/\d/.test(value)) return { peak: 1, crossings: 0 };
   const nums = (value.match(/-?\d*\.?\d+/g) || []).map(Number);
   assert.equal(nums.length, 4, `认不出的缓动：${value}`);
   const [, y1, , y2] = nums;
@@ -186,9 +205,24 @@ test('a release that did not commit springs back past zero exactly once, and onl
 
   // 回弹只改时长与缓动，过渡的属性清单仍在 .card 那一处（transform / opacity / z-index）
   const snap = cascade(css, '.releasing .card');
-  assert.equal(timeMs(snap['transition-duration'], { '--snap-ms': SNAP_MS }), SNAP_MS);
-  assert.equal(snap['transition-timing-function'], 'var(--snap-ease)');
   assert.equal(snap.transition, undefined, '别重写 transition 简写，属性清单只有一个出处');
+
+  // 两条都得逐项对着 .card 那张清单：单值会按属性数循环套到每一项上，
+  // 层级那一项就从「0s 延到中点的硬切」变成带过冲的补间（交叉审查 2026-11-19）
+  const items = parseTransition(cascade(css, '.card').transition);
+  assert.deepEqual(items.map((t) => t.property), ['transform', 'opacity', 'z-index']);
+  const durations = commaList(snap['transition-duration']);
+  const easings = commaList(snap['transition-timing-function']);
+  assert.equal(durations.length, items.length, `回弹的时长只写了 ${durations.length} 项，清单有 ${items.length} 项`);
+  assert.equal(easings.length, items.length, `回弹的缓动只写了 ${easings.length} 项，清单有 ${items.length} 项`);
+  for (const [i, item] of items.entries()) {
+    const flips = item.property === 'z-index';
+    // 层级：回弹期间照旧 0s（它是转牌正中那一下硬切用的，补间它只会让谁压谁说不清）
+    const want = flips ? 0 : SNAP_MS;
+    assert.equal(timeMs(durations[i], { '--snap-ms': SNAP_MS }), want, `${item.property} 的回弹时长该是 ${want}ms`);
+    if (flips) assert.ok(easingShape(easings[i]).peak <= 1 + 1e-9, `层级不该用过冲的缓动：${easings[i]}`);
+    else assert.equal(easings[i], 'var(--snap-ease)', `${item.property} 该用回弹的缓动`);
+  }
 
   // 缓动真的过冲，而且只过冲一次（曲线越过终点一次就单调落回）
   const ease = cascade(css, '.deck')['--snap-ease'];
