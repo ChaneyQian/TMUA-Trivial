@@ -30,7 +30,7 @@ import {
   specificity,
   stripComments,
 } from './helpers/css-rules.mjs';
-import { attrValue, code, effects, jsxOpening } from './helpers/source.mjs';
+import { attrValue, calls, code, effects, jsxOpening } from './helpers/source.mjs';
 
 // 做题日历（Design §28，P12）。这一组盯：
 //   1. 口径（lib/calendar，纯函数）：按本地日期分天、强度分档、当前 / 最长连续、窗口与月份标签、坏输入
@@ -470,10 +470,21 @@ const textOf = (node) =>
         ? ''
         : String(node);
 
-/** 渲染一次：sessions 直接喂真的 lib，所以树里的格子就是真算出来的那一批 */
-function render({ sessions = [], onStart = () => {}, lang = 'zh', weeks } = {}) {
+/**
+ * 渲染一次：sessions 直接喂真的 lib，所以树里的格子就是真算出来的那一批。
+ * 给了 innerWidth 就在这一次渲染期间装一个假的 window——列数的惰性初值要读它
+ */
+function render({ sessions = [], onStart = () => {}, lang = 'zh', weeks, innerWidth } = {}) {
   const loaded = loadCalendar({ lang, weeks });
-  return { ...loaded, tree: loaded.Calendar({ sessions, onStart }) };
+  const had = 'window' in globalThis;
+  if (innerWidth !== undefined) {
+    globalThis.window = { innerWidth, addEventListener() {}, removeEventListener() {} };
+  }
+  try {
+    return { ...loaded, tree: loaded.Calendar({ sessions, onStart }) };
+  } finally {
+    if (innerWidth !== undefined && !had) delete globalThis.window;
+  }
 }
 
 test('the calendar is one image with a summary label, not 182 tab stops', () => {
@@ -658,6 +669,38 @@ test('the column count follows the viewport, and the listener is taken back down
   assert.equal(byClass(narrow.tree, 'cal')[0].props.style['--cal-weeks'], 14);
   assert.equal(gridCells(narrow.tree).length, 14 * 7);
   assert.match(byClass(narrow.tree, 'cal')[0].props['aria-label'], /近 14 周/);
+});
+
+test('the first frame already draws the right number of columns, with no corrective re-render', () => {
+  const source = code(fs.readFileSync(COMPONENT, 'utf8'));
+  // 列数的初值必须是惰性函数，而且就是按视口算的那一个
+  const [state] = calls(source, 'useState');
+  assert.ok(state, '组件里没有 useState');
+  assert.match(state.args, /^\(\) =>/, '列数的初值要惰性算，不能写成一个常量');
+  assert.match(state.args, /weeksForWidth\(/, '第一帧就该按视口分档');
+  assert.match(state.args, /typeof window === 'undefined'/, '服务端拿不到 window 时要有退路');
+
+  // 行为：第一帧的列数就是对的，且这一帧没有任何 setState（靠 effect 纠正就会跳一下）
+  for (const [innerWidth, columns] of [
+    [320, 14],
+    [375, 17],
+    [439, 17],
+    [1280, CALENDAR_WEEKS],
+  ]) {
+    const { tree, sets } = render({ sessions: [], innerWidth });
+    assert.equal(
+      byClass(tree, 'cal')[0].props.style['--cal-weeks'],
+      columns,
+      `${innerWidth}px 的第一帧画了错的列数`,
+    );
+    assert.equal(gridCells(tree).length, columns * 7);
+    assert.deepEqual(sets, [], `${innerWidth}px：第一帧不该再靠 setState 把列数改回来`);
+  }
+
+  // 拿不到 window（服务端 / 预渲染）按桌面档，不炸
+  const ssr = render({ sessions: [] });
+  assert.equal(byClass(ssr.tree, 'cal')[0].props.style['--cal-weeks'], CALENDAR_WEEKS);
+  assert.deepEqual(ssr.sets, []);
 });
 
 test('the calendar component paints with theme tokens only and keeps the panel disciplines', () => {

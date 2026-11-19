@@ -11,7 +11,7 @@
 // - 空态：照样画一片空格子（这张图本身就是「还没练」的说明），再给一句引导和一个下一步按钮。
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { CALENDAR_WEEKS, calendarView, weeksForWidth } from '@/lib/calendar';
+import { calendarView, weeksForWidth } from '@/lib/calendar';
 import { useLang } from '@/lib/LangContext';
 import type { SessionRecord } from '@/lib/records';
 import styles from './Progress.module.css';
@@ -28,9 +28,16 @@ export default function Calendar({ sessions, onStart }: Props) {
 
   // 列数按视口宽度分档（窄屏少显示几周，格子才不至于缩到看不清）。
   // 列宽是 1fr，所以这个数只影响格子大小，不影响「会不会横向溢出」。
-  // 首帧先按桌面档：面板只在用户点开之后才挂载，不参与静态导出的首帧，没有水合不一致的问题。
+  //
+  // 第一帧就按真实视口算（惰性初值）：这个面板不进静态导出的首帧——舞台的 stageView 初值恒为
+  // 'deck'，日历只在用户点开进度之后才挂载——所以读 window 不会造成水合不一致。
+  // 先按桌面档再用 effect 修的话，375 / 320 上会先画 26 列、下一帧跳回 17 / 14 列，
+  // 下方内容位移 44–59px（交叉审查实测）。
+  // 服务端（拿不到 window）仍按桌面档：weeksForWidth(0) 就是 CALENDAR_WEEKS。
   // resize 时重算；值没变时 setState 不触发重渲染（React 自己比对），拖窗口不会一路重画
-  const [weeks, setWeeks] = useState(CALENDAR_WEEKS);
+  const [weeks, setWeeks] = useState(() =>
+    weeksForWidth(typeof window === 'undefined' ? 0 : window.innerWidth),
+  );
   useEffect(() => {
     const measure = () => setWeeks(weeksForWidth(window.innerWidth));
     measure();
