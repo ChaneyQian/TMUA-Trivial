@@ -14,8 +14,12 @@
 /** 速查卡的开关键。看 e.key，与 Shift 无关——美式键盘上 ? 是 Shift+/，别的布局上可能不按 Shift */
 export const SHORTCUT_KEY = '?';
 
+/** 全角问号：中文输入法开着时按下那一下给出的就是它，照样算在开关速查卡 */
+export const SHORTCUT_KEY_FULLWIDTH = '？';
+
 /** 这一下是不是在开 / 关速查卡（传 e.key；修饰键由调用方自己挡，Ctrl+? 不算） */
-export const isShortcutKey = (key: string): boolean => key === SHORTCUT_KEY;
+export const isShortcutKey = (key: string): boolean =>
+  key === SHORTCUT_KEY || key === SHORTCUT_KEY_FULLWIDTH;
 
 /** 答题页的两种模式。Diagnostic 是另一套单向规则，不在这张表里（见 §30 的范围） */
 export type ExamMode = 'practice' | 'mock';
@@ -108,8 +112,9 @@ export const EXAM_SHORTCUTS: readonly ExamShortcut[] = [
     mode: 'both',
   },
   {
+    // 键帽上只画半角的 ?；全角那一下也认（中文输入法开着时按出来的就是它），不另画一枚
     caps: [SHORTCUT_KEY],
-    presses: [{ key: SHORTCUT_KEY }],
+    presses: [{ key: SHORTCUT_KEY }, { key: SHORTCUT_KEY_FULLWIDTH }],
     action: 'Show or hide this card',
     mode: 'both',
   },

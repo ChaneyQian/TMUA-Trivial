@@ -19,6 +19,7 @@ import {
   EXAM_MODE_LABEL,
   EXAM_SHORTCUTS,
   SHORTCUT_KEY,
+  SHORTCUT_KEY_FULLWIDTH,
   SHORTCUT_NOTE,
   isCapJoiner,
   isShortcutKey,
@@ -146,6 +147,11 @@ const NAMED_KEYS = [
 const UNIVERSE = [
   ...Array.from({ length: 126 - 33 + 1 }, (_, i) => String.fromCharCode(33 + i)),
   ...NAMED_KEYS,
+  // 中文输入法开着时按 ? 给出的全角问号，以及几个邻近的全角标点（它们不该有反应）
+  SHORTCUT_KEY_FULLWIDTH,
+  '，',
+  '。',
+  '；',
 ];
 
 /** 清单在这个模式下声明管的全部按键：'key|shift' → 那一行（shift 不写＝两种都算） */
@@ -320,6 +326,8 @@ test('while the card is up every answering shortcut is dead: only Esc and anothe
         'Escape → setKeysOpen(false)',
         'Shift+? → setKeysOpen(false)',
         'Shift+Escape → setKeysOpen(false)',
+        'Shift+？ → setKeysOpen(false)',
+        '？ → setKeysOpen(false)',
       ],
       `${mode}：速查卡开着时还有反应的键：\n  ${alive.join('\n  ')}`,
     );
@@ -344,18 +352,22 @@ test('while the card is up every answering shortcut is dead: only Esc and anothe
 
 test('? toggles the card whatever Shift does, and never collides with Shift+F or the other overlays', () => {
   assert.equal(SHORTCUT_KEY, '?');
-  assert.equal(isShortcutKey('?'), true);
-  for (const junk of ['/', '', 'Shift', 'F', '？', 'Escape']) assert.equal(isShortcutKey(junk), false, junk);
+  assert.equal(SHORTCUT_KEY_FULLWIDTH, '？');
+  // 半角与全角都算：中文输入法开着时按出来的是全角那一个（交叉审查 2026-11-19）
+  for (const key of ['?', '？']) assert.equal(isShortcutKey(key), true, key);
+  for (const junk of ['/', '', 'Shift', 'F', 'Escape', '。']) assert.equal(isShortcutKey(junk), false, junk);
 
   const press = router();
   // 开：按不按 Shift 都算（美式键盘上 ? 是 Shift+/，别的布局可能不按 Shift）
   assert.deepEqual(press('?'), { did: 'setKeysOpen(true)', prevented: true });
   assert.deepEqual(press('?', { shiftKey: true }), { did: 'setKeysOpen(true)', prevented: true });
-  // 不和现有的键冲突：Shift+F 照常标记，f 照常选 F 项，/ 什么都不做
+  assert.deepEqual(press('？'), { did: 'setKeysOpen(true)', prevented: true }, '全角问号照样开');
+  assert.deepEqual(router({ keysOpen: true })('？'), { did: 'setKeysOpen(false)', prevented: true }, '全角问号照样关');
+  // 不和现有的键冲突：Shift+F 照常标记，f 照常选 F 项，/ 与别的全角标点什么都不做
   assert.equal(press('F', { shiftKey: true }).did, 'flag');
   assert.equal(press('f').did, 'select F');
   assert.equal(press('/').did, 'none');
-  assert.equal(press('？').did, 'none', '全角问号不算');
+  for (const near of ['，', '。', '；']) assert.equal(press(near).did, 'none', near);
   // Navigator / 交卷确认开着时不插队（那两个浮层只认 Esc）
   for (const overlay of [{ navOpen: true }, { confirmEnd: true }]) {
     assert.equal(router(overlay)('?').did, 'none');
@@ -368,6 +380,32 @@ test('? toggles the card whatever Shift does, and never collides with Shift+F or
   // 键名只从 lib/shortcuts 来：ExamApp 里没有写死的 '?'
   assert.match(onKeyBody, /isShortcutKey\(/);
   assert.doesNotMatch(onKeyBody.replace(/isShortcutKey\(\w+(?:\.\w+)*\)/g, ''), /'\?'/);
+});
+
+test('holding ? down flips the card once, not once per repeat (交叉审查 2026-11-19)', () => {
+  // ? 是开关键：自动重复要是也翻，按住不放卡片就按重复率来回开关（约 15Hz 闪烁，
+  // 松手是开是关全看重复了奇数次还是偶数次）。两个分支都只认第一下，但照样拦默认动作
+  for (const mode of ['practice', 'mock']) {
+    const closed = router({ mode });
+    const open = router({ mode, keysOpen: true });
+    // 关着：第一下开，按住不放的后续重复什么都不做
+    assert.deepEqual(closed(SHORTCUT_KEY), { did: 'setKeysOpen(true)', prevented: true });
+    assert.deepEqual(closed(SHORTCUT_KEY, { repeat: true }), { did: 'none', prevented: true }, `${mode}：按住 ? 又开了一次`);
+    assert.deepEqual(closed(SHORTCUT_KEY_FULLWIDTH, { repeat: true }), { did: 'none', prevented: true });
+    // 开着：第一下关，按住不放的后续重复同样不动（卡片不会在手底下闪）
+    assert.deepEqual(open(SHORTCUT_KEY), { did: 'setKeysOpen(false)', prevented: true });
+    assert.deepEqual(open(SHORTCUT_KEY, { repeat: true }), { did: 'none', prevented: true }, `${mode}：按住 ? 把卡片关掉了`);
+    assert.deepEqual(open(SHORTCUT_KEY_FULLWIDTH, { repeat: true }), { did: 'none', prevented: true });
+    // 关卡那一段整段忽略自动重复，Esc 也一样：第一下就关掉了，后面的重复没有第二件事可做
+    assert.deepEqual(open('Escape'), { did: 'setKeysOpen(false)', prevented: true });
+    assert.deepEqual(open('Escape', { repeat: true }), { did: 'none', prevented: true });
+    // 旗标那条的既有判据没被碰坏
+    assert.equal(closed('F', { shiftKey: true }).did, 'flag');
+    assert.equal(closed('F', { shiftKey: true, repeat: true }).did, 'none');
+    // 选项与切题照旧不看 repeat（按住 ↓ 连着挪选中、按住 → 连着翻页是本来就有的手感）
+    assert.equal(closed('a', { repeat: true }).did, 'select A');
+    assert.equal(closed('ArrowRight', { repeat: true }).did, 'goto 2');
+  }
 });
 
 // ================= 3. 弹层 =================
@@ -481,8 +519,12 @@ test('the card is a modal dialog with a title, and every row on it comes from li
     assert.match(code(cardSource), /shortcutsFor\(mode\)\.map\(/);
   }
 
-  // 组件自己不写键名：字符串字面量里没有键名，? 也只从 SHORTCUT_KEY 来
-  const literals = [...stripJsComments(cardSource).matchAll(/'([^'\\\n]*)'|"([^"\\\n]*)"/g)].map((m) => m[1] ?? m[2]);
+  // 组件自己不写键名：字符串字面量里没有键名，? 也只从 SHORTCUT_KEY 来。
+  // 那颗钮的 onKeyDown 例外——它比的是「这一下归不归按钮自己」（Enter / 空格），
+  // 不是画在卡上的键名，所以先把那一段整个摘掉再扫
+  const guard = attrValue(jsxByClass(cardSource, 'keysBtn')[0].attrs.get('onKeyDown'));
+  assert.match(guard, /stopPropagation/, '那颗钮的 onKeyDown 不见了');
+  const literals = [...stripJsComments(cardSource).replace(guard, '').matchAll(/'([^'\\\n]*)'|"([^"\\\n]*)"/g)].map((m) => m[1] ?? m[2]);
   for (const one of literals) {
     assert.doesNotMatch(one, /^\?$|Enter|Esc|Shift|Arrow/, `速查卡里自己写了键名「${one}」——键名只能从 lib/shortcuts 来`);
   }
@@ -671,6 +713,35 @@ test('a quiet ? button sits in the exam subbar, says what it does, and is gone o
   assert.equal(cascade(CARD_CSS, '.row', { media: '(max-width: 430px)' })['grid-template-columns'], '1fr');
   // 面板不超出窄屏：宽度带 100% 的上限，外面还有一道外边距
   assert.match(cascade(CARD_CSS, '.panel').width, /min\(.*100%\)/);
+});
+
+test('Enter on the ? button opens the card instead of marking the question (交叉审查 2026-11-19)', () => {
+  const { Button } = loadCard();
+  let toggled = 0;
+  const button = Button({ open: false, onToggle: () => toggled++ });
+  assert.equal(button.type, 'button');
+  // 浏览器对焦点按钮的默认激活（Enter / 空格 → click）照旧走 onClick
+  button.props.onClick();
+  assert.equal(toggled, 1);
+
+  // Enter / 空格：拦下冒泡，别让这一下再被 window 上那个答题页的 onKey 收走
+  const fire = (key) => {
+    let stopped = 0;
+    button.props.onKeyDown({ key, stopPropagation: () => stopped++ });
+    return stopped;
+  };
+  assert.equal(fire('Enter'), 1, '焦点在这颗钮上按 Enter，不该再传到答题页的键盘流');
+  assert.equal(fire(' '), 1, '空格同理');
+  // 别的键照旧交给全局那一处路由（? 关卡、Esc、←→ 切题都还管用）
+  for (const key of [SHORTCUT_KEY, SHORTCUT_KEY_FULLWIDTH, 'Escape', 'ArrowRight', 'a', 'Tab']) {
+    assert.equal(fire(key), 0, key);
+  }
+
+  // 为什么非拦不可：全局 onKey 的目标守卫只放过 INPUT / SELECT / TEXTAREA，
+  // 焦点在按钮上时 Enter 照样被当成答题页的 Enter（批改 / 下一题）。
+  // 这是 main 上就有的口径（旗标钮上按 Enter 会跳下一题），本批没动它，只在这颗新钮上就地拦住
+  const press = router();
+  assert.equal(press('Enter', { target: { tagName: 'BUTTON' } }).did, 'enter');
 });
 
 /** 颜色值 → [r, g, b, a]（var() 按 env 展开，同 tests/pace） */

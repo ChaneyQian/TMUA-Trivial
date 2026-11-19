@@ -26,6 +26,11 @@ import styles from './KeysCard.module.css';
 /**
  * 顶栏副栏上那颗安静的小钮：不知道 ? 的人靠它发现速查卡。
  * 触屏没有物理键盘，速查没有意义——`(hover: none) and (pointer: coarse)` 下整颗不画（见 CSS）。
+ *
+ * onKeyDown 只做一件事：焦点在这颗钮上时，Enter / 空格归按钮自己（浏览器的默认激活 → onClick）。
+ * ExamApp 挂在 window 上的 onKey 只放过 INPUT / SELECT / TEXTAREA，不拦这一下的冒泡，
+ * 键盘 Tab 过来按 Enter 就会被当成答题页的 Enter——卡片不开，当前题反倒被批改了（交叉审查 2026-11-19）。
+ * 只拦这两个键，? / Esc / 方向键照旧交给全局那一处路由。
  */
 export function KeysButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
@@ -33,6 +38,9 @@ export function KeysButton({ open, onToggle }: { open: boolean; onToggle: () => 
       type="button"
       className={styles.keysBtn}
       onClick={onToggle}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+      }}
       aria-label="Keyboard shortcuts"
       aria-keyshortcuts={SHORTCUT_KEY}
       aria-haspopup="dialog"

@@ -1225,8 +1225,11 @@ export default function ExamApp() {
     if (keysOpen) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape' || isShortcutKey(e.key)) {
+        // 拦下默认动作，但按住不放的自动重复不再翻一次：? 是开关键，
+        // 自动重复会让卡片按重复率来回开关（约 15Hz 闪烁、松手是开是关全看奇偶）。
+        // 与旗标那条同一个判据（见下面的 Shift+F）
         e.preventDefault();
-        setKeysOpen(false);
+        if (!e.repeat) setKeysOpen(false);
       }
       return;
     }
@@ -1265,8 +1268,9 @@ export default function ExamApp() {
     // 速查卡：看 e.key === '?'，与 Shift 无关（美式键盘上它是 Shift+/，别的布局可能不按 Shift）。
     // 排在组合键之后、Shift+F 之前：? 不是字母也不是数字，和选项键不冲突
     if (isShortcutKey(k)) {
+      // 同上：按住不放只开一次（自动重复不再翻）
       e.preventDefault();
-      setKeysOpen(true);
+      if (!e.repeat) setKeysOpen(true);
       return;
     }
     // 旗标是 Shift+F；不按 Shift 的 f / F 和其它字母一样选选项（A–L 一律归选项）。
