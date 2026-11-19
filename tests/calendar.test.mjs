@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import ts from 'typescript';
 
@@ -169,6 +172,79 @@ test('the window is whole weeks ending with this one, Monday on top', () => {
   assert.equal(sunday.days[sunday.days.length - 1].today, true);
   assert.equal(sunday.days.filter((day) => day.future).length, 0);
   assert.equal(sunday.days[0].key, '2026-10-19', '周日那天往前数两周，第一格仍是周一');
+});
+
+/** 在指定时区里跑一段脚本（Windows 上 node 不认启动时继承的 TZ，只认运行中赋值） */
+function inTimeZone(tz, body) {
+  const url = pathToFileURL(path.resolve('src/lib/calendar.ts')).href;
+  const script = `process.env.TZ = ${JSON.stringify(tz)};
+const { calendarView, dayKey } = await import(${JSON.stringify(url)});
+${body}`;
+  const run = spawnSync(
+    process.execPath,
+    ['--experimental-strip-types', '--input-type=module', '-e', script],
+    { encoding: 'utf8' },
+  );
+  assert.equal(run.status, 0, `${tz} 子进程挂了：${run.stderr}`);
+  const line = run.stdout.trim().split(/\r?\n/).pop();
+  return JSON.parse(line);
+}
+
+test('today is never mistaken for a future cell, not even where DST skips local midnight', () => {
+  // 夏令时在本地 00:00 切换的时区：那一天的 00:00 不存在，`new Date(y, m, d)` 落到 01:00。
+  // 原先 future 比的是时间戳，`setDate(+1)` 带着这个 01:00 一路走下去，今天那格被判成 future
+  for (const tz of ['America/Havana', 'America/Santiago', 'Africa/Cairo', 'Asia/Beirut']) {
+    const out = inTimeZone(
+      tz,
+      `const skipped = [];
+for (let m = 0; m < 12; m++) {
+  for (let d = 1; d <= 31; d++) {
+    const probe = new Date(2026, m, d, 0, 0, 0);
+    if (probe.getMonth() === m && probe.getDate() === d && probe.getHours() !== 0) skipped.push([m, d]);
+  }
+}
+const bad = [];
+let checked = 0;
+for (const [m, d] of skipped) {
+  // 跳变当天，以及它之后的几天（游标一旦漂了，这一周剩下的格子都跟着漂）
+  for (const offset of [0, 1, 2, 3]) {
+    const now = new Date(2026, m, d + offset, 10, 30).getTime();
+    const view = calendarView([], { now, weeks: 4 });
+    const todays = view.days.filter((day) => day.today);
+    const at = view.days.findIndex((day) => day.today);
+    checked++;
+    if (todays.length !== 1) bad.push(['今天不止一格或一格也没有', m, d, offset, todays.length]);
+    else if (todays[0].key !== dayKey(now)) bad.push(['今天那格的日期不对', m, d, offset, todays[0].key, dayKey(now)]);
+    else if (todays[0].future) bad.push(['今天被判成了 future', m, d, offset, todays[0].key]);
+    if (view.days.some((day) => day.today && day.future)) bad.push(['既是今天又是 future', m, d, offset]);
+    if (view.days.some((day, i) => day.future && i <= at)) bad.push(['future 出现在今天之前', m, d, offset]);
+    if (view.days.some((day, i) => !day.future && i > at)) bad.push(['今天之后有格子没被标成 future', m, d, offset]);
+  }
+}
+console.log(JSON.stringify({ skipped: skipped.length, checked, bad }));`,
+    );
+    assert.ok(out.skipped > 0, `${tz} 这一年里没有「本地 00:00 不存在」的日子，这条测试会是空跑`);
+    assert.deepEqual(out.bad, [], `${tz}：${JSON.stringify(out.bad)}`);
+    assert.ok(out.checked >= 4, `${tz} 只验了 ${out.checked} 次`);
+  }
+});
+
+test('today and future are mutually exclusive and future never reaches back, in any week of the year', () => {
+  // 不依赖时区的不变量：本机时区里逐日走一年，today 恰好一格、future 只在它之后、
+  // 非 future 的格子日期不晚于今天
+  const bad = [];
+  for (let offset = 0; offset < 370; offset += 1) {
+    const now = new Date(2026, 0, 1 + offset, 9, 15).getTime();
+    const view = calendarView([], { now, weeks: 3 });
+    const at = view.days.findIndex((day) => day.today);
+    const todayKey = dayKey(now);
+    if (view.days.filter((day) => day.today).length !== 1) bad.push(['今天不止一格', offset]);
+    if (view.days[at]?.key !== todayKey) bad.push(['今天那格的日期不对', offset, view.days[at]?.key, todayKey]);
+    if (view.days[at]?.future) bad.push(['今天被判成 future', offset]);
+    if (view.days.some((day, i) => day.future !== i > at)) bad.push(['future 与下标对不上', offset]);
+    if (view.days.some((day) => !day.future && day.key > todayKey)) bad.push(['非 future 的格子晚于今天', offset]);
+  }
+  assert.deepEqual(bad, [], JSON.stringify(bad.slice(0, 5)));
 });
 
 test('the current streak survives a day you have not practised yet, but not two', () => {

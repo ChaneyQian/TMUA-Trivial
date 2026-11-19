@@ -183,6 +183,11 @@ export function calendarView(
     today.getDate() - weekday - (columns - 1) * 7,
   );
 
+  // 「今天 / 以后」一律比**日期键**，不比时间戳：'YYYY-MM-DD' 补过零，按字典序排就是按日期排。
+  // 比时间戳会在「夏令时于本地 00:00 切换」的时区出错（America/Havana、America/Santiago、
+  // Africa/Cairo、Asia/Beirut，一年约 175 天）：那一天的本地 00:00 不存在，`new Date(y, m, d)`
+  // 落到 01:00，此后 setDate(+1) 一路带着这个 01:00 走，与 today（00:00）比大小时今天那格
+  // 会被判成 future——不着色、也没有提示。日期键不受时分影响（交叉审查实测）
   const days: CalendarDay[] = [];
   const cursor = new Date(first);
   let activeDays = 0;
@@ -207,7 +212,7 @@ export function calendarView(
       questions,
       level: intensity(questions),
       today: key === todayKey,
-      future: cursor.getTime() > today.getTime(),
+      future: key > todayKey,
     });
     cursor.setDate(cursor.getDate() + 1);
   }
