@@ -140,6 +140,11 @@ export default function CardDeck({
     if (shownFrontRef.current === front) return;
     shownFrontRef.current = front;
     turnedAtRef.current = performance.now();
+    // 顺手把回弹摘掉：前牌一变就是在转牌，这一下该走槽位自己那条 var(--turn-ms)，
+    // 不该套着上一次松手的时长与过冲。现在三条路都走不到这里（touchend 过阈值传的就是
+    // snap: false，键盘与点牌走的是不带 snap 的复位），纯属防御——
+    // 以后多一条改前牌的路（解锁自动转位、页签换区）也不会在回弹窗口里撞上（交叉审查 2026-11-19）
+    if (stackRef.current) clearSnap(stackRef.current);
   }, [front]);
   const settled = (source?: ActivationSource) => acceptsActivation(turnedAtRef.current, performance.now(), { source });
 
