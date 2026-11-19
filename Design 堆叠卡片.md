@@ -1444,7 +1444,7 @@ TMUA 一卷 20 题、一题一分；正式成绩是两卷合计 40 分，再按�
 | `←` `→` | Previous / next question | 同 |
 | `Enter` | Mark this question, then move on (End Exam on the last one) | Next question (End Exam on the last one) |
 | `Shift` + `F` | Flag this question for review（看 `shiftKey`，不看 `e.key` 大小写） | 同 |
-| `?` | Show or hide this card | 同 |
+| `?` | Show or hide this card（半角与全角「？」都算；按住不放只翻一次） | 同 |
 | `Esc` | Close this card, the Navigator or the End Exam prompt | 同 |
 
 末注一句（也在清单模块里）：练习「Options lock once a question is marked. The timer keeps running while this card is open.」；
@@ -1511,6 +1511,20 @@ Mock「Answers are marked when the exam ends. The countdown keeps running while 
    卡片组件里没有任何 `setInterval` / `Date.now`。只在 `finish()` 里顺手把它收起——时间到自动交卷时它可能正开着，
    不收的话下一场一开考就是开着的。
 
+### 交叉审查两条必改（2026-11-19 修，见提交 159b587）
+1. **按住 `?` 不放，卡片按重复率来回开关**（约 15Hz 闪烁，松手是开是关全看重复了奇数次还是偶数次）。
+   开卡与关卡两支都没看 `e.repeat`。改法照旗标那条：**照样 `preventDefault`，但自动重复不再翻**。
+   关卡那一支整段忽略重复，Esc 一并——第一下就关掉了，重复没有第二件事可做。
+   选项键与 `←→↑↓` 刻意仍不看 `repeat`：按住连选、按住连翻是既有手感，不在这条的范围里。
+2. **键盘 Tab 到那颗钮上按 Enter，卡片不开、当前题反被批改**。成因：全局 `onKey` 的目标守卫只放过
+   INPUT / SELECT / TEXTAREA，`Enter` 分支随后 `preventDefault()` + `pressEnter()`。
+   按主控裁定用**最小修法**：`KeysButton` 上加 `onKeyDown`，只对 `Enter` / 空格 `stopPropagation`
+   （React 19 把监听挂在根容器上，冒泡到 `window` 之前就断了），按钮自己的默认激活照常触发 `onClick`；
+   `?` / Esc / 方向键不拦，照旧交给全局那一处路由。**`onKey` 的全局 BUTTON 豁免没动**——
+   旗标钮上按 Enter 会批改 / 跳题是 main 上本来就有的问题（实测见下），记为后续单独一批。
+3. 顺手一条：`isShortcutKey` 同时认**全角「？」**（中文输入法开着时按出来的就是它）；
+   清单里 `?` 那行的 `presses` 跟着写上两个键，键帽仍只画半角，不另画一枚。
+
 ### 实测（headless Chrome + CDP，本地静态服务 `out/`、端口 3323，截图在 `scratchpad\p12-shortcuts\`）
 练习（TMUA 10 题）与 Mock（10 题 38 分钟）各走一遍，两边结果一致：
 - **开卡**：按 `?` → `role="dialog"`、`aria-modal="true"`、标题「Keyboard shortcuts Practice / Mock exam」、
@@ -1534,6 +1548,20 @@ Mock「Answers are marked when the exam ends. The countdown keeps running while 
   `*-bar-{375,320}.png`、`*-touch-390.png`、`*-card-fx-off.png`。
 - `npm run build` 通过；`npm test` 444 / 444（基线 430 + 本批 14），`npx tsc --noEmit` 通过。
 
+### 复测（交叉审查两条必改修完，2026-11-19，端口 3323，截图在 `scratchpad\p12-fixes\`）
+练习与 Mock 各走一遍，两边结果一致：
+- **按住 `?`**：卡关着时按下去（非重复）开卡，随后 12 下 `autoRepeat` 逐下采样全是「开」，松手仍开着；
+  卡开着时再按住一次：第一下关掉，随后 8 下重复逐下采样全是「关」，松手仍关着；松手后正常按一下照样开。
+- **全角「？」**：按一下开、再按一下关。
+- **焦点在 `?` 钮上按 Enter**：卡片打开，`feedback`（批改条）没出现，题号仍 `1 of 10`、所选选项没变；
+  空格同样；真按 Tab 走过去（练习 15 下 / Mock 14 下落到那颗钮）再按 Enter，结果相同。
+- **没有拦过头**：焦点在那颗钮上按 `?` 照样开卡、按 `→` 照样切到 `2 of 10`（全局路由没被堵住）。
+- **既有问题量了一笔**（本批不改，见后续建议 6）：焦点在旗标钮上按 Enter——练习模式当前题被批改
+  （`graded` false → true，旗标反倒没翻），Mock 模式直接跳到 `2 of 10`。
+- 变异：针对这三条做了 9 处（删两支 `repeat` 守卫、把守卫写成连 `preventDefault` 一起省、删 `onKeyDown`、
+  只拦空格、连 `?` 一起拦、全角改回不认、清单里不写全角……），全部能打红。
+- `npm run build` 通过；`npm test` **446 / 446**（基线 430 + 本批 16），`npx tsc --noEmit` 通过。
+
 ### 后续建议（本批不做）
 1. **`Ctrl+Enter` / `Alt+←` 的既有口径**（取舍 6）：把修饰键守卫提到 `Enter` 与方向键之前，
    顺带把 `Alt+←` 还给浏览器的「后退」。要连 `tests/exam-keys` 的表一起重测。
@@ -1543,3 +1571,9 @@ Mock「Answers are marked when the exam ends. The countdown keeps running while 
 4. **全屏下的 Esc**（取舍 5）：若想让第一下 Esc 就关浮层，得自己接管全屏（监听 `fullscreenchange`、
    在退全屏的同一拍收掉浮层），牵涉 Navigator 与交卷确认，单独一批。
 5. **`forced-colors`**：与 §27 的建议 2 同理，键帽的边框与底色在强制配色下会被系统色覆盖，要做该整页一起做。
+6. **焦点在按钮上时的 Enter / 空格**（main 上就有，交叉审查 2026-11-19 顺带量到）：全局 `onKey` 的目标守卫
+   只放过 INPUT / SELECT / TEXTAREA，所以焦点落在答题页任何一颗按钮上时，Enter 仍会被当成答题页的 Enter——
+   实测焦点在「🚩 Flag for Review」上按 Enter，练习模式当前题被批改、旗标没翻，Mock 模式直接跳下一题。
+   速查钮这一批已就地拦住（见上「交叉审查两条必改」2），但治本该在 `onKey` 里统一处理：
+   目标是 BUTTON / A / `[role=button]` 时，Enter 与空格归控件自己。牵涉旗标、Navigator、End Exam、Back / Next
+   一整排钮与 `tests/exam-keys`，单独一批。
