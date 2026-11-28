@@ -8,9 +8,9 @@ number: Q1J
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Miscellaneous Pure, Function]
+subtopics: [Graph Sketching, Algebraic Functions]
+tags: [重复题, Implicit-Curve, Asymptotes, Sign-Region]
 duplicate_of: MAT/2004/04-Q1H.md
 status: 已入库
 ---

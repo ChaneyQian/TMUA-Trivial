@@ -9,7 +9,7 @@ section: MCQ
 difficulty: 0
 topics: [Statistical Theory]
 subtopics: [Descriptive Statistics]
-tags: [Specimen]
+tags: [Specimen, Mean-Median-Range, Extremal]
 status: 已入库
 ---
 

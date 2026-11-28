@@ -8,9 +8,9 @@ number: Q1G
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Miscellaneous Pure]
+subtopics: [Inequalities]
+tags: [Quadratic-Inequality, Factorisation]
 status: 已入库
 ---
 ## 题目

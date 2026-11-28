@@ -9,9 +9,9 @@ section: Long Question
 audience: CS
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Miscellaneous Pure, Logic and Proof]
+subtopics: [Combinatorics, Mathematics Investigation, Proof, Invariant]
+tags: [重复题, Parity-Argument, Minimum-Moves, Row-Column-Flip]
 duplicate_of: MAT/2004/04-Q5.md
 status: 已入库
 ---

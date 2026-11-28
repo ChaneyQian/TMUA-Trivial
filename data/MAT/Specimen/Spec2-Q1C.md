@@ -8,9 +8,9 @@ number: Q1C
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Miscellaneous Pure, Function, Trigonometry]
+subtopics: [Estimation and Bounds, Exponentials and Logarithms, Trigonometry]
+tags: [重复题, Value-Comparison, Radian-Measure, Exact-Trig-Values]
 duplicate_of: MAT/2004/04-Q1G.md
 status: 已入库
 ---

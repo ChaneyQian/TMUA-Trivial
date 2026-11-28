@@ -8,9 +8,9 @@ number: Q1I
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Sequences and Series]
+subtopics: [Binomial Theorem, Binomial Coefficients]
+tags: [重复题, Ratio-of-Consecutive-Terms, Greatest-Coefficient]
 duplicate_of: MAT/1997/97-Q1G.md
 status: 已入库
 ---

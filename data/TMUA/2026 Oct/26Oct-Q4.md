@@ -7,9 +7,9 @@ year: 2026
 number: Q4
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Calculus, Geometry]
+subtopics: [Differentiation Application, Coordinate Geometry]
+tags: [Rate-of-Change, Intercepts, Triangle-Area, Fractional-Indices]
 status: 已入库
 ---
 ## 题目

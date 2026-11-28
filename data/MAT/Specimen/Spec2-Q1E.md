@@ -8,9 +8,9 @@ number: Q1E
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Trigonometry]
+subtopics: [Trigonometric Equations]
+tags: [重复题, Composite-Trig, Range-of-Sine, Radian-Measure]
 duplicate_of: MAT/2005/05-Q1D.md
 status: 已入库
 ---

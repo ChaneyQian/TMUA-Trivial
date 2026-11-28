@@ -8,9 +8,9 @@ number: Q1E
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Logic and Proof]
+subtopics: [Logic, Proof]
+tags: [重复题, Counterexample, Implication, Converse-Pair]
 duplicate_of: MAT/2005/05-Q1F.md
 status: 已入库
 ---

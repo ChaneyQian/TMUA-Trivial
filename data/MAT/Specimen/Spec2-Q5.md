@@ -9,9 +9,9 @@ section: Long Question
 audience: All
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Logic and Proof, Miscellaneous Pure]
+subtopics: [Proof, Combinatorics]
+tags: [重复题, Parity, Xnor, Commuting-Operations, Transpose-Pairing]
 duplicate_of: MAT/2005/05-Q4.md
 status: 已入库
 ---

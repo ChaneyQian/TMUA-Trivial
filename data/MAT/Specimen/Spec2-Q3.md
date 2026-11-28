@@ -9,9 +9,9 @@ section: Long Question
 audience: Maths
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题, FTC]
+topics: [Calculus, Miscellaneous Pure]
+subtopics: [Integration, Differentiation Application, Graph Sketching]
+tags: [重复题, Piecewise-Function, Sliding-Window-Integral, Cubic-Turning-Points, Endpoint-Check, FTC]
 duplicate_of: MAT/2004/04-Q3.md
 status: 已入库
 ---

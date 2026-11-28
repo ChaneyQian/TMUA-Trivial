@@ -9,9 +9,9 @@ section: Long Question
 audience: All
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Function, Trigonometry]
+subtopics: [Algebraic Functions, Trigonometry, Trigonometric Equations]
+tags: [重复题, Repeated-Root, Factorisation, Root-Difference, Cubic]
 duplicate_of: MAT/2005/05-Q2.md
 status: 已入库
 ---

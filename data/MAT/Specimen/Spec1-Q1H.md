@@ -8,9 +8,9 @@ number: Q1H
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Function, Miscellaneous Pure]
+subtopics: [Exponentials and Logarithms, Estimation and Bounds]
+tags: [重复题, Number-of-Digits, Leading-Digit, Common-Log]
 duplicate_of: MAT/2005/05-Q1C.md
 status: 已入库
 ---

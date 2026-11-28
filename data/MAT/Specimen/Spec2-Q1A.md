@@ -8,9 +8,9 @@ number: Q1A
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Geometry]
+subtopics: [Coordinate Geometry]
+tags: [重复题, Section-Formula, Ratio-Division]
 duplicate_of: MAT/1998/98-Q1A.md
 status: 已入库
 ---

@@ -9,9 +9,9 @@ section: Long Question
 audience: Maths
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Geometry]
+subtopics: [Coordinate Geometry]
+tags: [重复题, Reflection-Trick, Shortest-Path, Mirror-Image, Straight-Line-Is-Shortest]
 duplicate_of: MAT/1998/98-Q3.md
 status: 已入库
 ---

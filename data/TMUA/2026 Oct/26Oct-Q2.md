@@ -7,9 +7,9 @@ year: 2026
 number: Q2
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Sequences and Series, Function]
+subtopics: [AP GP, Exponentials and Logarithms]
+tags: [Arithmetic-Sequence, Arithmetic-Mean, Log-Laws]
 status: 已入库
 ---
 ## 题目

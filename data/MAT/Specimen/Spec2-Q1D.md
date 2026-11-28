@@ -8,9 +8,9 @@ number: Q1D
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Miscellaneous Pure, Logic and Proof]
+subtopics: [Inequalities, Graphical Arguments]
+tags: [Feasible-Region, Line-Intersection]
 status: 已入库
 ---
 ## 题目

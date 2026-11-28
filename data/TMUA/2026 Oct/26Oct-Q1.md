@@ -7,9 +7,9 @@ year: 2026
 number: Q1
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Miscellaneous Pure, Function, Trigonometry]
+subtopics: [Graph Sketching, Exponentials and Logarithms, Trigonometry]
+tags: [Graph-Matching, Composite-Function, Range, Periodicity]
 status: 已入库
 ---
 ## 题目

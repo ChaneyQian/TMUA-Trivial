@@ -7,9 +7,9 @@ year: 2026
 number: Q8
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Geometry]
+subtopics: [Coordinate Geometry]
+tags: [Equations-of-Circles, Tangency, Perpendicular-Distance, Chord-Length, Central-Angle, Arc-Length]
 status: 已入库
 ---
 ## 题目

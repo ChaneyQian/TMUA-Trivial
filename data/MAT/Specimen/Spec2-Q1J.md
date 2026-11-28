@@ -8,9 +8,9 @@ number: Q1J
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Logic and Proof]
+subtopics: [Graphical Arguments]
+tags: [重复题, Region-Counting, Plane-Arrangement, Parabola-Intersections]
 duplicate_of: MAT/2003/03-Q1H.md
 status: 已入库
 ---

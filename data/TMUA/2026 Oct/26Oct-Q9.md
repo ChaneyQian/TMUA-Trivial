@@ -7,9 +7,9 @@ year: 2026
 number: Q9
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Calculus, Geometry]
+subtopics: [Differentiation Application, Coordinate Geometry]
+tags: [Normal-Line, Intercepts, Midpoint, Negative-Indices]
 status: 已入库
 ---
 ## 题目

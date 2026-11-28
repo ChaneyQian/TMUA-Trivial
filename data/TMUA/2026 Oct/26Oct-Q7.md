@@ -7,9 +7,9 @@ year: 2026
 number: Q7
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Calculus]
+subtopics: [Integration, Integral Identity]
+tags: [Substitution, Reflection-in-y-Axis, Reversed-Limits, Signed-Area]
 status: 已入库
 ---
 ## 题目

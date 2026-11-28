@@ -7,8 +7,8 @@ year:
 number: Q15
 section: MCQ
 difficulty: 0
-topics: [Logic and Proof]
-subtopics: [Logic, Proof]
+topics: [Logic and Proof, Miscellaneous Pure]
+subtopics: [Logic, Proof, Inequalities]
 tags: [Truth-Value-List, Counterexample, Inequality-Manipulation, Sign-of-Multiplier, Specimen]
 status: 已入库
 ---

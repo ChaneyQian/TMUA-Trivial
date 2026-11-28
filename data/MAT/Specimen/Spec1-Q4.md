@@ -9,9 +9,9 @@ section: Long Question
 audience: Maths
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Trigonometry, Geometry, Logic and Proof]
+subtopics: [Sine and Cosine Rule, Trigonometric Identities, Euclid Geometry, Proof]
+tags: [重复题, Orthic-Triangle, Area-Ratio, Right-Angle-Condition]
 duplicate_of: MAT/2004/04-Q4.md
 status: 已入库
 ---

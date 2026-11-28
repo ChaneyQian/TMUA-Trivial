@@ -7,9 +7,9 @@ year: 2026
 number: Q5
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Polynomial, Calculus]
+subtopics: [Factor and Remainder Theorem, Solution of Equations, Differentiation]
+tags: [Repeated-Root, Factor-Theorem, Cubic]
 status: 已入库
 ---
 ## 题目

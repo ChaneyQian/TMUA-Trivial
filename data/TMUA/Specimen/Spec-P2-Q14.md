@@ -9,7 +9,7 @@ section: MCQ
 difficulty: 0
 topics: [Function, Logic and Proof]
 subtopics: [Logic, Proof, Algebraic Functions, Graphical Arguments]
-tags: [Specimen, Could-Be-True, Deduction, Existence-Construction, Quintic, Turning-Points, End-Behaviour, Stationary-Points]
+tags: [Specimen, Could-Be-True, Deduction, Existence-Construction, Quintic, Turning-Points, End-Behaviour]
 status: 已入库
 ---
 

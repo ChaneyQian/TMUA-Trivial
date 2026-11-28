@@ -8,9 +8,9 @@ number: Q1F
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Algebra (Basic), Geometry]
+subtopics: [Algebra Manipulation, Coordinate Geometry]
+tags: [重复题, Vertex-Form, Completing-the-Square, Distance-Minimisation, Quadratic-in-a-Squared]
 duplicate_of: MAT/2004/04-Q1C.md
 status: 已入库
 ---

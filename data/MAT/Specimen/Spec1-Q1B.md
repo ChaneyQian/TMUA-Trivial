@@ -8,9 +8,9 @@ number: Q1B
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Calculus]
+subtopics: [Differentiation Application, Optimization]
+tags: [重复题, Endpoint-Check, Closed-Interval, Critical-Points]
 duplicate_of: MAT/2004/04-Q1B.md
 status: 已入库
 ---

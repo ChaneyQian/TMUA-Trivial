@@ -8,9 +8,9 @@ number: Q1I
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Function, Miscellaneous Pure]
+subtopics: [Exponentials and Logarithms, Estimation and Bounds]
+tags: [重复题, Log-Bounds, Power-Comparison]
 duplicate_of: MAT/2002/02-Q1F.md
 status: 已入库
 ---

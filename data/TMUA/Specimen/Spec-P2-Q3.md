@@ -9,7 +9,7 @@ section: MCQ
 difficulty: 0
 topics: [Logic and Proof]
 subtopics: [Proof]
-tags: [Error-Spotting, Extraneous-Root, Specimen]
+tags: [Error-Spotting, Extraneous-Root, Specimen, Surd-Equation]
 status: 已入库
 ---
 

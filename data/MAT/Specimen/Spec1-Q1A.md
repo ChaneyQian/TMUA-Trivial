@@ -8,9 +8,9 @@ number: Q1A
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Calculus]
+subtopics: [Integration]
+tags: [重复题, Area-Between-Curves, Intersection-Point]
 duplicate_of: MAT/2005/05-Q1A.md
 status: 已入库
 ---

@@ -8,9 +8,9 @@ number: Q1H
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Polynomial, Algebra (Basic)]
+subtopics: [Solution of Equations, Algebra Manipulation]
+tags: [重复题, Range-Argument, Completing-the-Square, No-Real-Roots]
 duplicate_of: MAT/2005/05-Q1B.md
 status: 已入库
 ---

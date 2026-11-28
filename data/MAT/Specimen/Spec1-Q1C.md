@@ -8,9 +8,9 @@ number: Q1C
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Geometry]
+subtopics: [Coordinate Geometry]
+tags: [重复题, Reflection-in-Line, Normal-Vector]
 duplicate_of: MAT/2004/04-Q1D.md
 status: 已入库
 ---

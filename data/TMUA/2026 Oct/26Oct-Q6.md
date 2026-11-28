@@ -7,9 +7,9 @@ year: 2026
 number: Q6
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Probability]
+subtopics: [Elementary Probability]
+tags: [Complement-Rule, Primes, Elimination]
 status: 已入库
 ---
 ## 题目

@@ -8,9 +8,9 @@ number: Q1B
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Miscellaneous Pure, Function]
+subtopics: [Graph Sketching, Functions]
+tags: [重复题, Transformation-of-Graphs, Translation-Left, Reflection-in-x-Axis]
 duplicate_of: MAT/1996/96-Q1F.md
 status: 已入库
 ---

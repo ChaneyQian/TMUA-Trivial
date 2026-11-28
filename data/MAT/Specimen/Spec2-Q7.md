@@ -9,9 +9,9 @@ section: Long Question
 audience: CS
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Sequences and Series, Miscellaneous Pure]
+subtopics: [Recurrence Relations, Fibonacci Numbers, Combinatorics]
+tags: [重复题, Case-Split-on-Last-Item, Adjacency-Restriction, Complementary-Counting]
 duplicate_of: MAT/1998/98-Q5.md
 status: 已入库
 ---

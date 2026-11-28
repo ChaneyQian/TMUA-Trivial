@@ -9,9 +9,9 @@ section: Long Question
 audience: All
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Logic and Proof, Miscellaneous Pure, Sequences and Series]
+subtopics: [Induction, Mathematics Investigation, Recurrence Relations]
+tags: [重复题, Formal-Language, Recursive-Rules, Doubling-Argument, String-Rewriting]
 duplicate_of: MAT/1997/97-Q5.md
 status: 已入库
 ---

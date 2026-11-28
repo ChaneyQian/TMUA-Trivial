@@ -7,9 +7,9 @@ year: 2026
 number: Q3
 section: MCQ
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Algebra (Basic)]
+subtopics: [Algebra Manipulation]
+tags: [Comparing-Coefficients, Perfect-Square-Form]
 status: 已入库
 ---
 ## 题目

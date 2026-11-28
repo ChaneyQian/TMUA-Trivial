@@ -9,7 +9,7 @@ section: MCQ
 difficulty: 0
 topics: [Function]
 subtopics: [Exponentials and Logarithms]
-tags: [Specimen, Log-Laws, Change-of-Base, Approximation]
+tags: [Specimen, Log-Laws, Log-to-Index-Form, Approximation]
 status: 已入库
 ---
 

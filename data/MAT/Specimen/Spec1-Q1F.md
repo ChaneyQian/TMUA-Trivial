@@ -8,9 +8,9 @@ number: Q1F
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Trigonometry]
+subtopics: [Trigonometric Equations, Trigonometric Identities]
+tags: [Quadratic-in-Disguise, Pythagorean-Identity, Solution-Count]
 status: 已入库
 ---
 ## 题目

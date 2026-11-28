@@ -8,9 +8,9 @@ number: Q1D
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Polynomial]
+subtopics: [Solution of Equations, Factor and Remainder Theorem]
+tags: [Factor-Theorem, Repeated-Root, Cubic-Factorisation]
 status: 已入库
 ---
 ## 题目

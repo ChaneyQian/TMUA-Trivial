@@ -9,9 +9,9 @@ section: Long Question
 audience: Maths
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Function, Miscellaneous Pure, Algebra (Basic)]
+subtopics: [Algebraic Functions, Graph Sketching, Algebra Manipulation]
+tags: [重复题, Vertex-Form, Restricted-Interval-Minimum, Piecewise-Answer, Case-Analysis]
 duplicate_of: MAT/2003/03-Q4.md
 status: 已入库
 ---

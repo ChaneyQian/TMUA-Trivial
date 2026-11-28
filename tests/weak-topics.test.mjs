@@ -222,11 +222,13 @@ test('the topic inversion carries only questions that made it into the index', (
     );
   }
 
-  // 正：这份数据不是空跑——真有题、也真有没整理完的库
+  // 正：这份数据不是空跑——真有题，每个库也真有题可数。
+  // 原先还钉过「至少一个库没整理完」：2026-11-28 五个库的知识点全部打完（100%），那条不再成立；
+  // 逐库的 tagged / total 已在上面按 index 现算对拍，覆盖数读错照样会红
   assert.ok(tagged.size > 0, '一道打过标的题都没有，整条管线多半没生效');
   assert.ok(
-    Object.values(topics.coverage).some((row) => row.tagged < row.total),
-    '每个库都 100% 的话，覆盖率披露那行就成了摆设，说明数据读错了',
+    Object.values(topics.coverage).every((row) => row.total > 0),
+    '有库的分母是 0，说明 index 没读对',
   );
 });
 

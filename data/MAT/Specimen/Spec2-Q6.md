@@ -9,9 +9,9 @@ section: Long Question
 audience: Maths+CS
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: []
+topics: [Logic and Proof]
+subtopics: [Logic]
+tags: [Truth-Tellers-and-Liars, Case-Analysis, Elimination]
 status: 已入库
 ---
 ## 题目

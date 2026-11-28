@@ -8,9 +8,9 @@ number: Q1G
 section: MCQ
 solution_source: 官方
 difficulty: 0
-topics: []
-subtopics: []
-tags: [重复题]
+topics: [Number Theory]
+subtopics: [Divisibility]
+tags: [重复题, Digit-Problem, Periodicity, Multiples-of-13]
 duplicate_of: MAT/2005/05-Q1H.md
 status: 已入库
 ---
