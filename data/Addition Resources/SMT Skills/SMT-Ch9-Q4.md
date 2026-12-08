@@ -48,8 +48,8 @@ A
 Treat $\sin 3x$ and $\cos 3x$ as two unknowns and solve the pair as a linear system. Multiplying the first equation by $\sqrt{2}$ and adding the second eliminates the cosine:
 
 $$\begin{aligned}
-2\sin 3x - 2\sqrt{2}\cos 3x &= \sqrt{2} - 2 \
-\sin 3x + 2\sqrt{2}\cos 3x &= 2 + \frac{\sqrt{2}}{2} \
+2\sin 3x - 2\sqrt{2}\cos 3x &= \sqrt{2} - 2 \\
+\sin 3x + 2\sqrt{2}\cos 3x &= 2 + \frac{\sqrt{2}}{2} \\
 3\sin 3x &= \frac{3\sqrt{2}}{2}.
 \end{aligned}$$
 

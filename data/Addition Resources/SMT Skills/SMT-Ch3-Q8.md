@@ -46,6 +46,6 @@ G
 
 ## 解析
 The highest power of $x$ in this expansion is $x^{108}$, and from there the powers descend by twelve each time (from both losing an $x^{9}$ and gaining a $- x^{- 3}$. It follows that the constant term is formed as follows: $\begin{pmatrix}
-12 \
+12 \\
 9
 \end{pmatrix} \times \left( x^{9} \right)^{3} \times \left( - x^{- 3} \right)^{9} = \frac{12 \times 11 \times 10}{3!} \times - 1 = - 2 \times 11 \times 10 = - 220$. The answer is G.

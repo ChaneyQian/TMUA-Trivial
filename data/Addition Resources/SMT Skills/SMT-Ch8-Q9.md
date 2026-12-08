@@ -47,8 +47,8 @@ $$\sum_{r=1}^{9} F(r) = 1^2 + 2^2 + \dots + 9^2 = \frac{9 \times 10 \times 19}{6
 For $r = 10$ to $49$ write $r = 10t + u$ with $t \in \{1,2,3,4\}$ and $u \in \{0,1,\dots,9\}$, so that $F(r) = t^2 + u^2$. Each tens digit occurs with all ten units digits and each units digit occurs with all four tens digits, so
 
 $$\begin{aligned}
-\sum_{r=10}^{49} F(r) &= 10\left(1^2 + 2^2 + 3^2 + 4^2\right) + 4\left(0^2 + 1^2 + \dots + 9^2\right) \
-&= 10 \times 30 + 4 \times 285 \
+\sum_{r=10}^{49} F(r) &= 10\left(1^2 + 2^2 + 3^2 + 4^2\right) + 4\left(0^2 + 1^2 + \dots + 9^2\right) \\
+&= 10 \times 30 + 4 \times 285 \\
 &= 300 + 1140 = 1440.
 \end{aligned}$$
 

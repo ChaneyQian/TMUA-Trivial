@@ -46,15 +46,15 @@ F
 With $S_n = \frac{n}{2}\bigl(2a + (n-1)d\bigr)$,
 
 $$\begin{aligned}
-S_{100} &= 50(2a + 99d) = 100a + 4950d \
+S_{100} &= 50(2a + 99d) = 100a + 4950d \\
 S_{10} &= 5(2a + 9d) = 10a + 45d.
 \end{aligned}$$
 
 The condition $S_{100} = 100\,S_{10}$ therefore reads
 
 $$\begin{aligned}
-100a + 4950d &= 100(10a + 45d) = 1000a + 4500d \
-450d &= 900a \
+100a + 4950d &= 100(10a + 45d) = 1000a + 4500d \\
+450d &= 900a \\
 d &= 2a.
 \end{aligned}$$
 

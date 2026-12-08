@@ -42,9 +42,9 @@ Separate the two interleaved progressions. The terms in odd positions are $1, 2,
 The first $2n$ terms consist of the first $n$ of each, so their sum is
 
 $$\begin{aligned}
-S_{2n} &= \left(1 + 2 + 4 + \dots + 2^{\,n-1}\right) + \left(2^6 + 2^5 + \dots + 2^{\,7-n}\right) \
-&= \frac{1\left(2^n - 1\right)}{2 - 1} + \frac{2^6\left(1 - \left(\frac{1}{2}\right)^n\right)}{1 - \frac{1}{2}} \
-&= \left(2^n - 1\right) + \left(2^7 - 2^{\,7-n}\right) \
+S_{2n} &= \left(1 + 2 + 4 + \dots + 2^{\,n-1}\right) + \left(2^6 + 2^5 + \dots + 2^{\,7-n}\right) \\
+&= \frac{1\left(2^n - 1\right)}{2 - 1} + \frac{2^6\left(1 - \left(\frac{1}{2}\right)^n\right)}{1 - \frac{1}{2}} \\
+&= \left(2^n - 1\right) + \left(2^7 - 2^{\,7-n}\right) \\
 &= 2^n - 2^{\,7-n} + 127.
 \end{aligned}$$
 

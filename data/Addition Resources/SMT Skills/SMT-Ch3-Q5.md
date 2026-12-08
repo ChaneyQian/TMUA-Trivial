@@ -43,7 +43,7 @@ B
 ## 解析
 The $x^{2}$ term in the expansion of $(2 + bx)^{4}$ is $6 \times 2^{2} \times (bx)^{2}$, so the coefficient is $24b^{2}$.
 The $x^{3}$ term in the expansion of $(1 + bx)^{6}$ is $\begin{pmatrix}
-6 \
+6 \\
 3
 \end{pmatrix} \times 1^{3} \times (bx)^{3}$, so the coefficient is $\frac{6 \times 5 \times 4}{3!}b^{3} = 20b^{3}$.
 Therefore, $24b^{2} = 2 \times 20b^{3} = 40b^{3} \Leftrightarrow 3b^{2} = 5b^{3} \Leftrightarrow 0 = b^{2}(5b - 3) \Leftrightarrow b = 0$ or $b = \frac{3}{5}$.

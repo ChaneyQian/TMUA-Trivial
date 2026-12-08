@@ -46,17 +46,17 @@ $$
 D
 
 ## 解析
-The first four terms are $4 , \ 4 r , \ 4 r ^ { 2 }$ and $4 r ^ { 3 }$ . We are also given that 4, 4r and $4 r ^ { 3 }$ are three successive terms of an arithmetic series. We thus have
+The first four terms are $4 , \ 4 r , \ 4 r ^ { 2 }$ and $4 r ^ { 3 }$ . We are also given that 4, $4r$ and $4 r ^ { 3 }$ are three successive terms of an arithmetic series. We thus have
 
 $$
 \begin{array}{c} {4 r = 4 + d} \\ {4 r ^ {3} = 4 + 2 d} \end{array}
 $$
 
-where d is the common difference of this arithmetic series.
+where $d$ is the common difference of this arithmetic series.
 
 Therefore $d = 4 ( r - 1 )$ from the first equation, and $d = 4 r ( r ^ { 2 } - 1 )$ on subtracting the two equations.
 
-Equating these expressions for d gives
+Equating these expressions for $d$ gives
 
 $$
 4 (r - 1) = 4 r (r ^ {2} - 1)
@@ -64,7 +64,7 @@ $$
 
 so $r - 1 = r ( r - 1 ) ( r + 1 )$ on factorising and dividing by 4.
 
-Since $0 < r < 1$ , we can divide by r − 1 to obtain $1 = r ( r + 1 ) $ , so $r ^ { 2 } + r - 1 = 0$ . The solutions to this quadratic are
+Since $0 < r < 1$ , we can divide by $r - 1$ to obtain $1 = r ( r + 1 ) $ , so $r ^ { 2 } + r - 1 = 0$ . The solutions to this quadratic are
 
 $$
 r = \frac {- 1 \pm \sqrt {1 ^ {2} + 4}}{2} = \frac {- 1 \pm \sqrt {5}}{2}.

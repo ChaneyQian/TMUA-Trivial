@@ -56,7 +56,7 @@ and the condition $[ACD] = 5[ABC]$ says simply $CD = 5\,AB$. Write $AB = b$, so 
 Now apply the cosine rule twice. In triangle $ABC$, the angle $\alpha$ at $A$ is between sides $b$ and $8$, opposite $BC = 6$; in triangle $ACD$, the angle $\alpha$ at $C$ is between sides $5b$ and $8$, opposite $AD = 6$:
 
 $$\begin{aligned}
-36 &= b^2 + 64 - 16 b\cos\alpha \
+36 &= b^2 + 64 - 16 b\cos\alpha \\
 36 &= (5b)^2 + 64 - 16(5b)\cos\alpha.
 \end{aligned}$$
 

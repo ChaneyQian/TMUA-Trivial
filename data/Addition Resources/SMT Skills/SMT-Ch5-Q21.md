@@ -41,22 +41,22 @@ All of the values will be $1$ or $- 1$. The only values that will be $- 1$ will 
 
 $$
 \begin{matrix}
-2 \
+2 \\
 -1
 \end{matrix} \rightarrow \begin{matrix}
-2n + 1 = 5 \
+2n + 1 = 5 \\
 ( - 1)^{3} = - 1
 \end{matrix} \rightarrow \begin{matrix}
-2n = 10 \
+2n = 10 \\
 ( - 1)^{5} = - 1
 \end{matrix} \rightarrow \begin{matrix}
-2n + 1 = 21 \
+2n + 1 = 21 \\
 ( - 1)^{11} = - 1
 \end{matrix} \rightarrow \begin{matrix}
-2n = 42 \
+2n = 42 \\
 ( - 1)^{21} = - 1
 \end{matrix} \rightarrow \begin{matrix}
-2n + 1 = 85 \
+2n + 1 = 85 \\
 ( - 1)^{43} = - 1
 \end{matrix}
 $$

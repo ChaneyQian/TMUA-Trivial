@@ -49,7 +49,7 @@ So the maximum of $\sin\theta$ is $\frac{\sqrt{2}}{2}$, attained at $\theta = 40
 The maximum value is therefore
 
 $$\begin{aligned}
-\left(\frac{1}{2 - \frac{\sqrt{2}}{2}}\right)^2 &= \left(\frac{2}{4 - \sqrt{2}}\right)^2 = \frac{4}{18 - 8\sqrt{2}} \
+\left(\frac{1}{2 - \frac{\sqrt{2}}{2}}\right)^2 &= \left(\frac{2}{4 - \sqrt{2}}\right)^2 = \frac{4}{18 - 8\sqrt{2}} \\
 &= \frac{4\left(18 + 8\sqrt{2}\right)}{18^2 - \left(8\sqrt{2}\right)^2} = \frac{4\left(18 + 8\sqrt{2}\right)}{196} = \frac{18 + 8\sqrt{2}}{49}.
 \end{aligned}$$
 

@@ -52,7 +52,7 @@ $$
 \mathrm{f} ^ {\prime} (x) = 4 x ^ {3} - 1 2 x ^ {2} + 8 x = 4 x \left(x ^ {2} - 3 x + 2\right) = 4 x (x - 1) (x - 2).
 $$
 
-There are therefore stationary points at $x = 0 , x = 1$ and $x = 2 .$ . Substituting these values into f(x) gives us the y-coordinates of these points on the graph of $y = \operatorname { f } ( x )$ : they are $( 0 , - 1 0 )$ $( 1 , - 9 )$ and $( 2 , - 1 0 )$ . Since $\operatorname { f } ( x )$ tends to +∞ as x tends $\mathrm { t o } + \infty \ \mathrm { o r } \ - \infty$ , the graph looks roughly like this:
+There are therefore stationary points at $x = 0 , x = 1$ and $x = 2$. Substituting these values into $f(x)$ gives us the $y$-coordinates of these points on the graph of $y = \operatorname { f } ( x )$ : they are $( 0 , - 1 0 )$ $( 1 , - 9 )$ and $( 2 , - 1 0 )$ . Since $\operatorname { f } ( x )$ tends to $+ \infty$ as $x$ tends to $+ \infty$ or $- \infty$ , the graph looks roughly like this:
 
 ![[Image/Spec-P1-Q13-sol1.jpg]]
 There are thus only two real solutions to $\operatorname { f } ( x ) = 0$ , and the answer is option C.

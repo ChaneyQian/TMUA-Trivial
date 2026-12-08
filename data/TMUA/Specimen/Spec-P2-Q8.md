@@ -54,15 +54,15 @@ C
 ## 解析
 We could start by trying a few examples to get a feeling for the statement.
 
-n = 0 gives 0 + 1 + 2 + 3 = 6, so (∗) is true in this case.
+$n = 0$ gives $0 + 1 + 2 + 3 = 6$, so (∗) is true in this case.
 
-n = 1 gives 1 + 2 + 3 + 4 = 10, so (∗) is false in this case.
+$n = 1$ gives $1 + 2 + 3 + 4 = 10$, so (∗) is false in this case.
 
-n = 2 gives 2 + 3 + 4 + 5 = 14, so (∗) is false in this case.
+$n = 2$ gives $2 + 3 + 4 + 5 = 14$, so (∗) is false in this case.
 
-n = 3 gives 3 + 4 + 5 + 6 = 18, so (∗) is true in this case.
+$n = 3$ gives $3 + 4 + 5 + 6 = 18$, so (∗) is true in this case.
 
-Of the given options, this exploration shows: A is false; B is false (as (∗) is false for n = 1); C may be true; D is false (as (∗) is true for n = 3), and E is false.
+Of the given options, this exploration shows: A is false; B is false (as (∗) is false for $n = 1$); C may be true; D is false (as (∗) is true for $n = 3$), and E is false.
 
 So by elimination, the correct answer must be C.
 
@@ -72,4 +72,4 @@ $$
 n + (n + 1) + (n + 2) + (n + 3) = 4 n + 6.
 $$
 
-This is a multiple of 6 whenever 4n is a multiple of 6. An integer is a multiple of 6 if and only if it is a multiple of both 2 and 3. 4n is always a multiple of 2, and is a multiple of 3 when n is a multiple of 3 and for no other value of $n$. Hence option C is correct.
+This is a multiple of 6 whenever $4n$ is a multiple of 6. An integer is a multiple of 6 if and only if it is a multiple of both 2 and 3. $4n$ is always a multiple of 2, and is a multiple of 3 when $n$ is a multiple of 3 and for no other value of $n$. Hence option C is correct.

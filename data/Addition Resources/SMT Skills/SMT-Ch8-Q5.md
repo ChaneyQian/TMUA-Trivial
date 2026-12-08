@@ -52,12 +52,12 @@ $$A_\infty = \frac{a}{1-r}, \qquad B_\infty = \frac{a^3}{1-r^3}.$$
 Substituting into $B_\infty = \frac{1}{7}\left(A_\infty\right)^3$ and cancelling $a^3$ (a geometric progression has $a \neq 0$),
 
 $$\begin{aligned}
-\frac{a^3}{1-r^3} &= \frac{1}{7} \times \frac{a^3}{(1-r)^3} \
-7(1-r)^3 &= 1 - r^3 = (1-r)\left(1 + r + r^2\right) \
-7(1-r)^2 &= 1 + r + r^2 \
-7 - 14r + 7r^2 &= 1 + r + r^2 \
-6r^2 - 15r + 6 &= 0 \
-2r^2 - 5r + 2 &= 0 \
+\frac{a^3}{1-r^3} &= \frac{1}{7} \times \frac{a^3}{(1-r)^3} \\
+7(1-r)^3 &= 1 - r^3 = (1-r)\left(1 + r + r^2\right) \\
+7(1-r)^2 &= 1 + r + r^2 \\
+7 - 14r + 7r^2 &= 1 + r + r^2 \\
+6r^2 - 15r + 6 &= 0 \\
+2r^2 - 5r + 2 &= 0 \\
 (2r - 1)(r - 2) &= 0.
 \end{aligned}$$
 

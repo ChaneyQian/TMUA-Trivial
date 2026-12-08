@@ -58,6 +58,6 @@ When $x = - 2$, $x^{2} + x - 3 = - 1$ which is not greater than $0$.
 
 When $x = 3$, $x^{2} + x - 3 = 9$ which is greater than $0$.
 
-So x = 3 is the only solution to the equation.
+So $x = 3$ is the only solution to the equation.
 
 The correct answer is (b)

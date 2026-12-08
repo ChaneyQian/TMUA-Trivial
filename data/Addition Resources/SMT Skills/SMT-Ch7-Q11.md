@@ -38,8 +38,8 @@ B
 ## 解析
 Name the curves $C_{1}: y = x^{3} - x^{2}$, $C_{2}: y = x^{3} - 4x$, $C_{3}: y = x^{2}$, and find every point of intersection first.
 $$\begin{aligned}
-C_{1} \cap C_{2}: \quad x^{3} - x^{2} = x^{3} - 4x &\Rightarrow x(x - 4) = 0 \Rightarrow x = 0,\ 4\
-C_{1} \cap C_{3}: \quad x^{3} - x^{2} = x^{2} &\Rightarrow x^{2}(x - 2) = 0 \Rightarrow x = 0,\ 2\
+C_{1} \cap C_{2}: \quad x^{3} - x^{2} = x^{3} - 4x &\Rightarrow x(x - 4) = 0 \Rightarrow x = 0,\ 4\\
+C_{1} \cap C_{3}: \quad x^{3} - x^{2} = x^{2} &\Rightarrow x^{2}(x - 2) = 0 \Rightarrow x = 0,\ 2\\
 C_{2} \cap C_{3}: \quad x^{3} - 4x = x^{2} &\Rightarrow x\left(x^{2} - x - 4\right) = 0 \Rightarrow x = 0,\ \frac{1 \pm \sqrt{17}}{2}
 \end{aligned}$$
 All three curves pass through the origin, so there are five distinct points in all: $O(0, 0)$, $(2, 4)$, $(4, 48)$, and the two points $A$, $B$

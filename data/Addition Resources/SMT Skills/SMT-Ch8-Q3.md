@@ -46,8 +46,8 @@ D
 Let the first term be $a$. Since $r > 1$, in particular $r \neq 1$, the sum of the first $n$ terms is $\frac{a(r^n - 1)}{r - 1}$, so the condition $S_8 = 4S_4$ becomes
 
 $$\begin{aligned}
-\frac{a\left(r^8 - 1\right)}{r-1} &= 4 \times \frac{a\left(r^4 - 1\right)}{r-1} \
-r^8 - 1 &= 4\left(r^4 - 1\right) \
+\frac{a\left(r^8 - 1\right)}{r-1} &= 4 \times \frac{a\left(r^4 - 1\right)}{r-1} \\
+r^8 - 1 &= 4\left(r^4 - 1\right) \\
 \left(r^4 - 1\right)\left(r^4 + 1\right) &= 4\left(r^4 - 1\right).
 \end{aligned}$$
 

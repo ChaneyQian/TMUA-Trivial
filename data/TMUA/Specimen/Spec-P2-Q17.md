@@ -63,20 +63,20 @@ $$
 E
 
 ## 解析
-We are being asked to negate the statement ‘n is an S-number’, that is, to negate the statement
+We are being asked to negate the statement ‘$n$ is an $S$-number’, that is, to negate the statement
 
-for every factor m of n with $m > 1$ , the number m is a multiple of some number in S.
+for every factor $m$ of $n$ with $m > 1$ , the number $m$ is a multiple of some number in $S$.
 
-The negation of ‘for every m, P’ is ‘there exists m such that not P’, a negation is
+The negation of ‘for every $m$, $P$’ is ‘there exists $m$ such that not $P$’, a negation is
 
-there exists a factor m of n with m > 1 such that it is not the case that the number m is a multiple of some number in S.
+there exists a factor $m$ of $n$ with $m > 1$ such that it is not the case that the number $m$ is a multiple of some number in $S$.
 
-(Note that ‘a factor m of n with m > 1’ is the condition on the numbers m which are being considered by the ‘for every’, so it is not changed by the negation.) ‘There exists’ is the same as ‘for some’, so the correct answer is either D, E or F.
+(Note that ‘a factor $m$ of $n$ with $m > 1$’ is the condition on the numbers $m$ which are being considered by the ‘for every’, so it is not changed by the negation.) ‘There exists’ is the same as ‘for some’, so the correct answer is either D, E or F.
 
-We next need to simplify the second half of our new statement, namely ‘it is not the case that the number m is a multiple of some number in S’. If it is not the case that ‘the number m is a multiple of some number in S’, then it must be that m is not a multiple of any number in S, or equivalently, that no number in S is a factor of m.
+We next need to simplify the second half of our new statement, namely ‘it is not the case that the number $m$ is a multiple of some number in $S$’. If it is not the case that ‘the number $m$ is a multiple of some number in $S$’, then it must be that $m$ is not a multiple of any number in $S$, or equivalently, that no number in $S$ is a factor of $m$.
 
 Therefore a full negation is
 
-for some factor m of n with $m > 1$ , there is no number in S which is a factor of $m$
+for some factor $m$ of $n$ with $m > 1$ , there is no number in $S$ which is a factor of $m$
 
 so the correct answer is E.

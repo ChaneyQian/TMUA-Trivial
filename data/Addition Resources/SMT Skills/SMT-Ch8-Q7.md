@@ -45,8 +45,8 @@ $$a_n = 2(2r)^{\,n-1}.$$
 Multiplying the first $20$ of these, the factors of $2$ contribute $2^{20}$ and the powers of $2r$ contribute the sum $0 + 1 + 2 + \dots + 19$:
 
 $$\begin{aligned}
-\prod_{n=1}^{20} a_n &= \prod_{n=1}^{20} 2(2r)^{\,n-1} \
-&= 2^{20}\,(2r)^{\,0+1+2+\dots+19} \
+\prod_{n=1}^{20} a_n &= \prod_{n=1}^{20} 2(2r)^{\,n-1} \\
+&= 2^{20}\,(2r)^{\,0+1+2+\dots+19} \\
 &= 2^{20}\,(2r)^{\frac{19 \times 20}{2}} = 2^{20}(2r)^{190}.
 \end{aligned}$$
 
