@@ -16,9 +16,9 @@ status: 待复核
 ## 题目
 The Subway Sequence is defined as: $$u_0=\text{`She'},\ u_1=\text{`Got'},\ u_2=\text{`Away'},\text{ and } u_n=u_{n-3}\text{ for } n\ge3.$$ What is $u_{(2025+2026+2027+\cdots+2100)}$?
 
-$$ \mathbf{A} \quad \text{‘She’} $$
-$$ \mathbf{B} \quad \text{‘Got’} $$
-$$ \mathbf{C} \quad \text{‘Away’} $$
+$$ \mathbf{A} \quad \text{'She'} $$
+$$ \mathbf{B} \quad \text{'Got'} $$
+$$ \mathbf{C} \quad \text{'Away'} $$
 $$ \mathbf{D} \quad \text{None of the above} $$
 
 ## 备注

@@ -16,12 +16,12 @@ status: 待复核
 ## 题目
 Taylor claims to the boy next door: “You belong with me”. A popular cheerleader hears the claim and responds: “There exists a moment in which the boy does not belong with you, Taylor”. Which option best describes this response?
 
-$$ \mathbf{A} \quad \text{The response proves that Taylor’s claim is correct} $$
-$$ \mathbf{B} \quad \text{The response proves that Taylor’s claim is incorrect} $$
-$$ \mathbf{C} \quad \text{The response is the contrapositive of Taylor’s claim} $$
-$$ \mathbf{D} \quad \text{The response is the negation of Taylor’s claim} $$
-$$ \mathbf{E} \quad \text{The response is the converse of Taylor’s claim} $$
-$$ \mathbf{F} \quad \text{The response is the inverse of Taylor’s claim} $$
+$$ \mathbf{A} \quad \text{The response proves that Taylor's claim is correct} $$
+$$ \mathbf{B} \quad \text{The response proves that Taylor's claim is incorrect} $$
+$$ \mathbf{C} \quad \text{The response is the contrapositive of Taylor's claim} $$
+$$ \mathbf{D} \quad \text{The response is the negation of Taylor's claim} $$
+$$ \mathbf{E} \quad \text{The response is the converse of Taylor's claim} $$
+$$ \mathbf{F} \quad \text{The response is the inverse of Taylor's claim} $$
 
 ## 备注
 

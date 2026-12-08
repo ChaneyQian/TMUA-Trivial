@@ -18,11 +18,11 @@ Consider the claim that $\frac{x+y}{2}>\sqrt{xy}$ for all positive $x,y$. Here i
 
 $$ \mathbf{A} \quad \text{The claim is correct and the proof is correct} $$
 $$ \mathbf{B} \quad \text{The claim is correct but the proof is incorrect} $$
-$$ \mathbf{C} \quad \text{The claim & proof are incorrect and the first error is on line (1)} $$
-$$ \mathbf{D} \quad \text{The claim & proof are incorrect and the first error is on line (2)} $$
-$$ \mathbf{E} \quad \text{The claim & proof are incorrect and the first error is on line (3)} $$
-$$ \mathbf{F} \quad \text{The claim & proof are incorrect and the first error is on line (4)} $$
-$$ \mathbf{G} \quad \text{The claim & proof are incorrect and the first error is on line (5)} $$
+$$ \mathbf{C} \quad \text{The claim \& proof are incorrect and the first error is on line (1)} $$
+$$ \mathbf{D} \quad \text{The claim \& proof are incorrect and the first error is on line (2)} $$
+$$ \mathbf{E} \quad \text{The claim \& proof are incorrect and the first error is on line (3)} $$
+$$ \mathbf{F} \quad \text{The claim \& proof are incorrect and the first error is on line (4)} $$
+$$ \mathbf{G} \quad \text{The claim \& proof are incorrect and the first error is on line (5)} $$
 
 ## 备注
 
