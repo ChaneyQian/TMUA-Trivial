@@ -1903,3 +1903,28 @@ Mock「Answers are marked when the exam ends. The countdown keeps running while 
    速查钮这一批已就地拦住（见上「交叉审查两条必改」2），但治本该在 `onKey` 里统一处理：
    目标是 BUTTON / A / `[role=button]` 时，Enter 与空格归控件自己。牵涉旗标、Navigator、End Exam、Back / Next
    一整排钮与 `tests/exam-keys`，单独一批。
+
+## 31. 字体排印更新 + 工牌名片贺卡交互完善〔已交付 · 2026-12-30〕
+
+### 一、自托管双语排印体系（替换 `computer-modern`）
+- **原问题**：`computer-modern/cmu-serif.css` 存在非法 `font-style: roman`、缺 `400` 字重、缺 `font-display: swap`、整包约 3 MB 未分片 TTF/WOFF2 且低分屏偏细；`@fontsource/noto-sans-sc` 仅导入 `400` 字重导致全站 500–700 界面文案伪粗体；`Noto Serif SC` 与 `CMU Typewriter Text` 未托管打包，中文衬线在无本地字体时回退到 `SimSun`。
+- **做法**：移除 `computer-modern`，全站改用自托管 `@fontsource` 分片 WOFF2（17 组完整字重，全量 `font-display: swap`、`body` 开 `font-optical-sizing: auto`）：
+  - `--font-display` / `--font-content`：`Source Serif 4 Variable`（200–900 + italic，带 `opsz` 光学字号）+ `Noto Serif SC`（400 / 600 / 700），与 KaTeX 公式（`--katex-scale: 1.08`）及「封」字印章统一；
+  - `--font-ui`：`IBM Plex Sans`（400 / 500 / 600 / 700，数字与 `1/l/I` 区分度高）+ `Noto Sans SC`（400 / 500 / 600 / 700）；
+  - `--font-mono`：`IBM Plex Mono`（400 / 500 / 600 / 700），用于工牌序列号、丝带与快捷键键帽；
+  - 为倒计时（`.cbtHeaderRight`）、比分（`.scoreBig`）、记录汇总、Navigator 题号格、卡号/题数徽章与工牌序列号补齐 `tabular-nums lining-nums`；同步修正 `PixelCompanion.module.css` 一处悬空 `800` 字重为 `700`。
+- **测试**：新增 `tests/typography.test.mjs`，逐条校验 `node_modules` 下每个 `@font-face` 的 `font-display: swap`、无 `font-style: roman`、完整字重与等宽数字。
+
+### 二、工牌名片贺卡交互升级（`src/components/badge/`）
+- **实时直觉手势（`gesture.ts` + Pointer Events）**：
+  - 水平拖曳实时驱动 3D 翻页进度 `--flip-p`（合上左滑揭开、翻开右滑合拢），带距离与速度双判据提交或回弹；
+  - 垂直拖曳模拟挂绳物理——下拉非线性阻尼回弹、上滑超过阈值或快甩直接顺绳收起；
+  - 轴锁后才对 `.spread` 调用 `setPointerCapture`，兼容多指取消、`blur` / `visibilitychange` / `contextmenu` 复位；对角线拖动按 `maxDist >= 12` 抑点，长按（≥ 420ms）与选字（`桔栉` / `Zhejiang Hangzhou`）保护仅作用于 `[data-spread]` 内，不误拦底部按钮与背景收起。
+- **状态机防竞态与焦点契约（`IdBadge.tsx` + `focusTrap.ts`）**：
+  - 引入 `stowing` 守卫与 `foldUntil` 计时，连续 `Esc` / 点背景不再打断翻合中途硬切飞出；落下中途提前翻开立即收束入场动画；
+  - 收起隐藏前先将落在 `[data-code]` 或即将卸载按钮上的焦点安全迁回 `badgeRef`，并按触发来源（键鼠区分）决定归还焦点是否静默；
+  - 扩展 `onBadgeKey` 支持 `←` / `→` 开合与单页切码，`Esc` 分层先退放大、再收工牌。
+- **实体贺卡质感与移动端单页放大**：
+  - 翻开双页或实时揭页时挂绳同步上抬 `-26u` 避让书脊顶边与焦点环；内页书脊边缘加独立装饰性折痕阴影（`spineLeft` / `spineRight`，不作二维码祖先、零混色/滤镜）；丝带悬停改为平滑下垂 `3px`（去掉破坏摆动相位的 `animation-duration` 跳变，且遵守 P8-A4 纪律不加 `:active`）。
+  - 翻开后点击任一二维码进入单页放大聚焦（`.stageZoom` 将窄屏页宽由 171.5px / 144px 扩至最高 300px，仍严格 ≤ 1× 原图像素、纯白底无改色），退出放大时通过双帧 `data-zoom-settling` 消除横向甩动。
+- **交叉审查与实测**：经 `codex-bridge` 独立只读交叉审查检出 4 项必改 + 5 项建议项全部回修；无头 Chrome 1280×820 与 375×812 实测确认 5 套字体实际加载、`tabular-nums`、拖拽翻页、375px 单页 300px 居中放大、分层 `Esc` 及焦点安全迁出均通过；全仓 `npm run build` 与 `npm test`（503 / 503）全绿。
