@@ -36,7 +36,7 @@
 }
 
 .setupTitle {
-  font-family: var(--font-content);
+  font-family: var(--font-display);
   font-size: 1.6rem;
   margin-bottom: 0.3rem;
 }
@@ -295,6 +295,7 @@
   display: block;
   color: var(--text);
   font-size: 1rem;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .recordActions {
@@ -490,7 +491,7 @@
 }
 
 .unlockNumber {
-  font-family: var(--font-content);
+  font-family: var(--font-display);
   font-size: clamp(4.2rem, 17vw, 8.5rem);
   font-weight: 700;
   line-height: 1.05;
@@ -501,7 +502,7 @@
 }
 
 .unlockName {
-  font-family: var(--font-content);
+  font-family: var(--font-display);
   font-size: clamp(1.5rem, 6vw, 2.2rem);
   font-style: italic;
   letter-spacing: 0.14em;
@@ -639,6 +640,7 @@
 .cbtHeaderRight {
   text-align: right;
   font-size: 0.82rem;
+  font-variant-numeric: tabular-nums lining-nums;
   line-height: 1.45;
   white-space: nowrap;
 }
@@ -1194,6 +1196,7 @@
   position: relative;
   font-family: var(--font-ui);
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums lining-nums;
   padding: 0.5rem 0;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -1301,6 +1304,7 @@
 .scoreBig {
   font-family: var(--font-content);
   font-size: 2.6rem;
+  font-variant-numeric: tabular-nums lining-nums;
   font-weight: 700;
 }
 

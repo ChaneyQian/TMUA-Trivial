@@ -1,8 +1,7 @@
 // 工牌浮层开着时的全局按键：Esc 收起；Tab / Shift+Tab 只在几个停靠点之间循环（轻量焦点陷阱）。
 //
 // 浮层是 aria-modal 的对话框，可 Tab 一按焦点就跑到身后被遮住的设置页上——看不见焦点在哪，
-// 回车还会按到看不见的按钮。工牌上能操作的只有两样：卡片本身（翻开 / 合上）和「收起工牌」，
-// 焦点就在这两者之间转。
+// 回车还会按到看不见的按钮。焦点只在卡片与当前可见的操作之间转。
 //
 // 纯函数、不碰 DOM 全局（当前焦点由调用方传进来），node --test 直接跑（见 tests/badge.test.mjs）。
 
@@ -24,8 +23,20 @@ export interface Focusable {
  * 此刻的停靠点：卡片，外加「收起工牌」——但它在提示行里，落下途中提示行还没淡入
  * （opacity 0，约 1.25s 后才出现），落稳之前不当停靠点，免得焦点停在一个看不见的按钮上
  */
-export function badgeStops<T>(stage: string, card: T | null, stowButton: T | null): (T | null)[] {
-  return stage === 'dropping' ? [card] : [card, stowButton];
+export function badgeStops<T>(stage: string, card: T | null, stowButton: T | null): (T | null)[];
+export function badgeStops<T>(
+  stage: string,
+  card: T | null,
+  stowButton: T | null,
+  extras?: readonly (T | null | undefined)[],
+): (T | null | undefined)[];
+export function badgeStops<T>(
+  stage: string,
+  card: T | null,
+  stowButton: T | null,
+  extras: readonly (T | null | undefined)[] = [],
+): (T | null | undefined)[] {
+  return stage === 'dropping' ? [card] : [card, ...extras, stowButton];
 }
 
 /**
@@ -59,7 +70,15 @@ export function onBadgeKey(
   stops: readonly (Focusable | null | undefined)[],
   active: unknown,
   stow: () => void,
+  nav?: { onLeft?: () => void; onRight?: () => void },
 ): boolean {
+  if (e.ctrlKey || e.altKey || e.metaKey) return false;
+  const navigate = e.key === 'ArrowLeft' ? nav?.onLeft : e.key === 'ArrowRight' ? nav?.onRight : undefined;
+  if (navigate) {
+    e.preventDefault();
+    navigate();
+    return true;
+  }
   if (e.key === 'Escape') {
     stow();
     return true;

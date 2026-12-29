@@ -1,16 +1,33 @@
-@import 'computer-modern/cmu-serif.css';
-@import '@fontsource/noto-sans-sc';
+@import '@fontsource-variable/source-serif-4/standard.css';
+@import '@fontsource-variable/source-serif-4/standard-italic.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+@import '@fontsource/ibm-plex-mono/700.css';
+@import '@fontsource/noto-serif-sc/400.css';
+@import '@fontsource/noto-serif-sc/600.css';
+@import '@fontsource/noto-serif-sc/700.css';
+@import '@fontsource/noto-sans-sc/400.css';
+@import '@fontsource/noto-sans-sc/500.css';
+@import '@fontsource/noto-sans-sc/600.css';
+@import '@fontsource/noto-sans-sc/700.css';
 
 :root {
-  /* design.md §1.2 字体双轨：内容=书感衬线，界面=无衬线 */
-  --font-content: "CMU Serif", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
-  --font-ui: "Noto Sans SC", "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
-  --font-mono: "CMU Typewriter Text", ui-monospace, "Cascadia Mono", monospace;
+  /* 中英文字体随站点托管。标题与正文以 Source Serif 4 搭配 Noto Serif SC。 */
+  --font-display: 'Source Serif 4 Variable', 'Noto Serif SC', 'Source Han Serif SC', Georgia, 'Songti SC', 'SimSun', serif;
+  --font-content: 'Source Serif 4 Variable', 'Noto Serif SC', 'Source Han Serif SC', Georgia, 'Songti SC', 'SimSun', serif;
+  /* 界面以 IBM Plex Sans 搭配 Noto Sans SC，序列号与快捷键用同系列等宽体。 */
+  --font-ui: 'IBM Plex Sans', 'Noto Sans SC', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
   --measure: 72ch; /* design.md §1.3 内容区最大行宽 */
   /* 显示设置（DisplaySettings 组件可覆盖，存 localStorage） */
   --content-font: var(--font-content);
   --content-size: 16px;
-  --katex-scale: 1.08; /* KaTeX 默认 1.21em 相对 CMU 正文偏大，默认略降 */
+  --katex-scale: 1.08; /* 略降 KaTeX 默认的 1.21em，与 Source Serif 4 和 Noto Serif SC 正文协调 */
   --bg: #f5f6f8;
   --surface: #ffffff;
   --surface-alt: #f8f9fb;
@@ -89,6 +106,7 @@ body {
   color: var(--text);
   font-family: var(--content-font);
   font-size: var(--content-size);
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   line-height: 1.6;
 }

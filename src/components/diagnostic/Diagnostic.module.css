@@ -240,7 +240,7 @@
 }
 
 .verdictBig {
-  font-family: var(--font-content);
+  font-family: var(--font-display);
   font-size: 3.2rem;
   font-weight: 700;
   letter-spacing: 0.14em;

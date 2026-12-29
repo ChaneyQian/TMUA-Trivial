@@ -216,6 +216,7 @@ test('the key handler is wired to the card and the stow button while the overlay
   for (const dep of ['visible', 'stow', 'stage']) assert.ok(deps.includes(dep), `effect 依赖里少了 ${dep}`);
 
   const names = ['visible', 'stage', 'stow', 'badgeRef', 'stowRef', 'onBadgeKey', 'badgeStops', 'window', 'document'];
+  names.push('contactRef', 'tipRef', 'switchRef', 'actionRef', 'focusPage', 'opened', 'zoom', 'toggle', 'cancelDrag');
   const run = runnable(body, names);
   const card = { name: 'card' };
   const stowBtn = { name: 'stow' };
@@ -238,14 +239,18 @@ test('the key handler is wired to the card and the stow button while the overlay
   for (const stage of ['dropping', 'resting', 'flying']) {
     win = fakeWindow();
     const received = [];
-    const cleanup = run(true, stage, stow, { current: card }, { current: stowBtn }, (...args) => received.push(args), badgeStops, win, { activeElement: active });
+    const extras = [{ name: 'contact' }, { name: 'tip' }, null, { name: 'close' }];
+    const cleanup = run(true, stage, stow, { current: card }, { current: stowBtn }, (...args) => received.push(args), badgeStops, win, { activeElement: active },
+      ...extras.map(current => ({ current })), null, true);
     assert.equal(typeof win.listeners.get('keydown'), 'function', `${stage}：没挂 keydown`);
     const event = { key: 'Tab', shiftKey: false };
     win.listeners.get('keydown')(event);
     assert.equal(received.length, 1);
-    const [e, stops, focused, stowFn] = received[0];
+    const [e, stops, focused, stowFn, nav] = received[0];
+    assert.equal(typeof nav.onLeft, 'function');
+    assert.equal(typeof nav.onRight, 'function');
     assert.equal(e, event);
-    assert.deepEqual(stops, badgeStops(stage, card, stowBtn), `${stage}：停靠点不对`);
+    assert.deepEqual(stops, badgeStops(stage, card, stowBtn, extras), `${stage}：停靠点不对`);
     assert.equal(focused, active, '当前焦点要现读 document.activeElement');
     assert.equal(stowFn, stow);
     cleanup();

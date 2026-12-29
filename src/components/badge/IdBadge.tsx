@@ -13,6 +13,10 @@ import { afterIntro } from '@/lib/intro';
 import { holdOverlay } from '@/lib/overlay';
 import { BADGE_SEEN_KEY as SEEN_KEY } from '@/lib/storage';
 import { badgeStops, onBadgeKey } from './focusTrap';
+import {
+  flipProgress, isLongPress, lanyardPull, lockGestureAxis, shouldCommitFlip, shouldStowPull,
+  type GestureAxis,
+} from './gesture';
 import styles from './IdBadge.module.css';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -70,6 +74,23 @@ const FLY_MS = 700;
 const TILT_DEG = 8;
 const SETTLE_MS = 900;
 
+type FocusPage = 'contact' | 'tip' | null;
+type Source = 'pointer' | 'keyboard';
+type Drag = {
+  id: number;
+  spread: HTMLDivElement;
+  maxDist: number;
+  host: HTMLDivElement;
+  axis: GestureAxis;
+  frame: number | null;
+  x: number;
+  y: number;
+  start: number;
+  span: number;
+  value: number;
+  samples: { x: number; y: number; time: number }[];
+};
+
 type Stage = 'stowed' | 'dropping' | 'resting' | 'flying';
 
 /** 程序聚焦时不亮焦点环（FocusOptions.focusVisible，TS 的 DOM 库还没收录这个字段） */
@@ -94,10 +115,27 @@ function BandArt() {
   );
 }
 
+/** A folded page and a page outside the single-page view are both inaccessible. */
+function InnerPage({ zoomHidden, ...props }: React.ComponentProps<'div'> & { zoomHidden: boolean }) {
+  return <div {...props} aria-hidden={zoomHidden || props['aria-hidden']} />;
+}
+
 export default function IdBadge() {
   const [stage, setStage] = useState<Stage>('stowed');
   const [opened, setOpened] = useState(false);
 
+  const [focusPage, setFocusPage] = useState<FocusPage>(null);
+  const [stowing, setStowing] = useState(false);
+  const stowingRef = useRef(false);
+  const foldUntil = useRef(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const suppressClick = useRef(false);
+  const pressStart = useRef<number | null>(null);
+  const contactRef = useRef<HTMLButtonElement>(null);
+  const tipRef = useRef<HTMLButtonElement>(null);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const switchRef = useRef<HTMLButtonElement>(null);
   const ribbonRef = useRef<HTMLButtonElement | null>(null);
   const badgeRef = useRef<HTMLButtonElement | null>(null);
   const stowRef = useRef<HTMLButtonElement | null>(null);
@@ -155,47 +193,249 @@ export default function IdBadge() {
   );
 
   const show = useCallback(() => {
+    if (stage !== 'stowed' || stowingRef.current) return;
     clearTimers();
     autoDropRef.current = false;
+    setFocusPage(null);
     setOpened(false);
     setStage('dropping');
     after(DROP_MS, () => setStage('resting'));
-  }, [after, clearTimers]);
-
-  /** 收工牌：先合上双页，再顺着挂绳收回上方（纯 CSS，不需要量位置） */
-  const stow = useCallback(() => {
-    if (stage === 'stowed' || stage === 'flying') return;
-    clearTimers();
-    const foldFirst = opened;
-    setOpened(false);
-
-    after(foldFirst ? FOLD_MS : 0, () => {
-      setStage('flying');
-      after(FLY_MS, () => {
-        setStage('stowed');
-        ribbonRef.current?.focus();
-      });
-    });
-  }, [after, clearTimers, opened, stage]);
+  }, [after, clearTimers, stage]);
 
   const visible = stage !== 'stowed';
-  const interactive = stage === 'resting' || stage === 'dropping';
+  const interactive = !stowing && (stage === 'resting' || stage === 'dropping');
 
-  const toggle = useCallback(() => {
-    if (interactive) setOpened((v) => !v);
-  }, [interactive]);
+  const settleFrame = useRef<number | null>(null);
+  const clearSettling = useCallback(() => {
+    if (settleFrame.current !== null) cancelAnimationFrame(settleFrame.current);
+    settleFrame.current = null;
+    if (stageRef.current) delete stageRef.current.dataset.zoomSettling;
+  }, []);
+
+  function focusOptions(source: Source): FocusOptions {
+    return source === 'pointer' ? { ...QUIET_FOCUS, preventScroll: true } : { preventScroll: true };
+  }
+
+  const cancelDrag = useCallback(() => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    suppressClick.current = true;
+    // Even an abandoned peel needs time to settle before a subsequent retract.
+    if (drag.host.dataset.gesture === 'flip' && drag.value > 0) {
+      foldUntil.current = performance.now() + FOLD_MS;
+    }
+    if (drag.frame !== null) cancelAnimationFrame(drag.frame);
+    if (drag.spread.hasPointerCapture?.(drag.id)) drag.spread.releasePointerCapture(drag.id);
+    delete drag.host.dataset.gesture;
+    drag.host.style.removeProperty('--flip-p');
+    drag.host.style.removeProperty('--pull-y');
+  }, []);
+
+  const cancelPointer = useCallback((e: { pointerId: number }) => {
+    if (dragRef.current?.id === e.pointerId) cancelDrag();
+  }, [cancelDrag]);
 
   useEffect(() => {
     if (!visible) return;
-    // Esc 收起；Tab / Shift+Tab 只在卡片与「收起工牌」之间循环（轻量焦点陷阱，见 ./focusTrap）：
-    // 否则焦点会跑到身后被遮住的设置页上，看不见在哪、回车还会按到看不见的按钮。
-    // 落下途中「收起工牌」还没淡入，不算停靠点（badgeStops）
+    // React handles releases inside the spread before they bubble to window.
+    window.addEventListener('pointerup', cancelPointer);
+    window.addEventListener('pointercancel', cancelPointer);
+    window.addEventListener('blur', cancelDrag);
+    document.addEventListener('visibilitychange', cancelDrag);
+    return () => {
+      clearSettling();
+      window.removeEventListener('pointerup', cancelPointer);
+      window.removeEventListener('pointercancel', cancelPointer);
+      window.removeEventListener('blur', cancelDrag);
+      document.removeEventListener('visibilitychange', cancelDrag);
+      cancelDrag();
+    };
+  }, [visible, cancelDrag, cancelPointer, clearSettling]);
+
+  const stow = useCallback((source: Source = 'keyboard') => {
+    if (stowingRef.current || stage === 'stowed' || stage === 'flying') return;
+    stowingRef.current = true;
+    setStowing(true);
+    cancelDrag();
+    clearTimers();
+    clearSettling();
+    const active = document.activeElement;
+    if (active && (active.closest('[data-code]') || active === actionRef.current || active === switchRef.current)) {
+      const card = badgeRef.current;
+      card?.focus(focusOptions(source));
+    }
+    setFocusPage(null);
+    setOpened(false);
+    // A separate close action may already have started the fold.
+    const delay = opened ? FOLD_MS : Math.max(0, foldUntil.current - performance.now());
+    after(delay, () => {
+      setStage('flying');
+      after(FLY_MS, () => {
+        setStage('stowed');
+        stowingRef.current = false;
+        setStowing(false);
+        if (source === 'keyboard') ribbonRef.current?.focus();
+        else ribbonRef.current?.focus(QUIET_FOCUS);
+      });
+    });
+  }, [after, cancelDrag, clearSettling, clearTimers, opened, stage]);
+
+  const toggle = useCallback((source: Source) => {
+    if (!interactive || stowingRef.current || dragRef.current) return;
+    clearSettling();
+    if (opened && document.activeElement !== stowRef.current) {
+      const card = badgeRef.current;
+      card?.focus(focusOptions(source));
+    }
+    if (stage === 'dropping') {
+      clearTimers();
+      setStage('resting');
+      // Finish the two synchronized drops and reveal the newly tabbable actions.
+      for (const node of stageRef.current?.children ?? []) {
+        for (const animation of node.getAnimations?.() ?? []) animation.finish();
+      }
+    }
+    foldUntil.current = opened ? performance.now() + FOLD_MS : 0;
+    setFocusPage(null);
+    setOpened(!opened);
+  }, [clearSettling, clearTimers, interactive, opened, stage]);
+
+  const zoom = useCallback((page: FocusPage, source: Source) => {
+    if (!opened || !interactive || stowingRef.current || dragRef.current) return;
+    // Never leave focus on a code that is about to be hidden or a removed pill.
+    const active = document.activeElement;
+    if ((!page && active === switchRef.current) || (page && active?.closest?.('[data-code]'))) {
+      actionRef.current?.focus(focusOptions(source));
+    }
+    clearSettling();
+    // Paint the resized spread once before restoring the normal fold transitions.
+    if (focusPage && !page && stageRef.current) {
+      stageRef.current.dataset.zoomSettling = '';
+      settleFrame.current = requestAnimationFrame(() => {
+        settleFrame.current = requestAnimationFrame(clearSettling);
+      });
+    }
+    setFocusPage(page);
+  }, [clearSettling, focusPage, interactive, opened]);
+
+  useEffect(() => {
+    if (!visible) return;
     const onKey = (e: KeyboardEvent) => {
-      onBadgeKey(e, badgeStops(stage, badgeRef.current, stowRef.current), document.activeElement, stow);
+      const extras = [contactRef.current, tipRef.current, switchRef.current, actionRef.current];
+      const exitZoom = () => {
+        cancelDrag();
+        zoom(null, 'keyboard');
+      };
+      onBadgeKey(
+        e,
+        badgeStops(stage, badgeRef.current, stowRef.current, extras),
+        document.activeElement,
+        focusPage ? exitZoom : stow,
+        {
+          onLeft: () => focusPage ? zoom('contact', 'keyboard') : !opened && toggle('keyboard'),
+          onRight: () => focusPage ? zoom('tip', 'keyboard') : opened && toggle('keyboard'),
+        },
+      );
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [visible, stow, stage]);
+  }, [visible, stow, stage, opened, focusPage, zoom, toggle, cancelDrag]);
+
+  // Capture before the spread so a second finger anywhere on the backdrop
+  // cancels the first gesture. A new primary press resets click suppression.
+  function onPointerDownCapture(e: React.PointerEvent<HTMLDivElement>) {
+    if (dragRef.current || !e.isPrimary) {
+      cancelDrag();
+      suppressClick.current = true;
+    } else if (e.button === 0) {
+      pressStart.current = e.timeStamp;
+      suppressClick.current = false;
+    }
+  }
+
+  function onClickCapture(e: React.MouseEvent<HTMLDivElement>) {
+    if (!e.detail) return; // Keyboard and assistive technology activations.
+    const elapsed = pressStart.current === null ? 0 : e.timeStamp - pressStart.current;
+    pressStart.current = null;
+    if (suppressClick.current) {
+      e.stopPropagation();
+      return;
+    }
+    if ((e.target as Element).closest('[data-spread]') &&
+        (isLongPress(elapsed) || Boolean(window.getSelection()?.toString().trim()))) {
+      e.stopPropagation();
+    }
+  }
+
+  // Keep native image taps and long-press menus targeted at the original element.
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    const host = stageRef.current;
+    if (!host || !interactive || stowingRef.current || !e.isPrimary || e.button !== 0 || suppressClick.current) return;
+    const target = e.target as Element;
+    if (target.closest('[data-selectable]')) {
+      suppressClick.current = true;
+      return;
+    }
+    dragRef.current = {
+      id: e.pointerId, spread: e.currentTarget, maxDist: 0, host, axis: 'none', frame: null,
+      x: e.clientX, y: e.clientY, start: e.timeStamp, span: e.currentTarget.offsetWidth / 2,
+      samples: [], value: 0,
+    };
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    d.maxDist = Math.max(d.maxDist, Math.hypot(dx, dy));
+    d.samples.push({ x: e.clientX, y: e.clientY, time: e.timeStamp });
+    while (d.samples[0].time < e.timeStamp - 90) d.samples.shift();
+    if (d.axis === 'none') {
+      if (isLongPress(e.timeStamp - d.start) || window.getSelection()?.toString().trim()) return;
+      d.axis = lockGestureAxis(dx, dy);
+      if (d.axis !== 'none' && !d.spread.hasPointerCapture?.(e.pointerId)) {
+        d.spread.setPointerCapture(e.pointerId);
+      }
+    }
+    if (d.axis === 'none' || (focusPage && d.axis === 'flip')) return;
+    d.value = d.axis === 'flip' ? flipProgress(dx, opened, d.span) : lanyardPull(dy);
+    if (d.frame !== null) return;
+    d.frame = requestAnimationFrame(() => {
+      d.frame = null;
+      d.host.dataset.gesture = d.axis;
+      if (d.axis === 'flip') d.host.style.setProperty('--flip-p', String(d.value));
+      else d.host.style.setProperty('--pull-y', d.value + 'px');
+    });
+  }
+
+  function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const elapsed = e.timeStamp - d.start;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    d.maxDist = Math.max(d.maxDist, Math.hypot(dx, dy));
+    cancelDrag();
+    if (d.axis === 'none') {
+      suppressClick.current = isLongPress(elapsed) || d.maxDist >= 12;
+      return;
+    }
+    // A pause before release should cancel flick velocity.
+    const from = elapsed <= 90 ? { x: d.x, y: d.y, time: d.start }
+      : d.samples.find(sample => sample.time >= e.timeStamp - 90);
+    const dt = from ? Math.max(1, e.timeStamp - from.time) : 1;
+    const vx = from ? (e.clientX - from.x) / dt : 0;
+    const vy = from ? (e.clientY - from.y) / dt : 0;
+    if (d.axis === 'pull') {
+      if (shouldStowPull(dy, vy)) stow('pointer');
+    } else if (focusPage) {
+      if (Math.abs(dx) >= 34 || Math.abs(vx) >= 0.35) zoom(dx < 0 ? 'tip' : 'contact', 'pointer');
+    } else if (shouldCommitFlip(flipProgress(dx, opened, d.span), vx, opened)) {
+      toggle('pointer');
+    }
+  }
 
   // 浮层在屏上（落下、挂着、收起途中）就在 <html> 上挂遮罩标记（lib/overlay）：身后设置页的光标聚光
   // 熄灯、无限循环动画暂停——浮层的整屏 backdrop-filter 要随身后每一帧变化重算，而这时它们都看不见
@@ -245,10 +485,13 @@ export default function IdBadge() {
           role="dialog"
           aria-modal="true"
           aria-label="作者工牌"
-          onClick={stow}
+          onPointerDownCapture={onPointerDownCapture}
+          onClickCapture={onClickCapture}
+          onClick={() => stow('pointer')}
         >
           <div
-            className={styles.stage}
+            ref={stageRef}
+            className={`${styles.stage} ${opened ? styles.stageOpen : ''} ${focusPage ? styles.stageZoom : ''}`}
             onClick={(e) => e.stopPropagation()}
           >
             <span className={styles.lanyard} aria-hidden="true">
@@ -272,25 +515,52 @@ export default function IdBadge() {
                 {/* 翻开后正面朝里，卡片按钮的背面收不到点击，
                     所以整个跨页兜住 toggle：合上/翻开都点得动 */}
                 <div
-                  className={`${styles.spread} ${opened ? styles.spreadOpen : ''}`}
-                  onClick={toggle}
+                  className={`${styles.spread} ${opened ? styles.spreadOpen : ''} ${
+                    focusPage === 'contact' ? styles.spreadZoomContact : focusPage === 'tip' ? styles.spreadZoomTip : ''
+                  }`}
+                  data-spread
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={cancelPointer}
+                  onLostPointerCapture={(e) => {
+                    // Touch transfers implicit capture from the image to the spread at lock.
+                    if (e.target === e.currentTarget) cancelPointer(e);
+                  }}
+                  onContextMenu={cancelDrag}
+                  onClick={() => focusPage ? zoom(null, 'pointer') : toggle('pointer')}
                 >
                   {/* 右页：常驻，合上时被左翼盖住。合着时读屏也不念（看不见的就不念） */}
-                  <div
+                  <InnerPage
                     className={`${styles.page} ${styles.rightPage}`}
                     aria-hidden={opened ? undefined : true}
+                    zoomHidden={focusPage === 'contact'}
                   >
                     <div className={styles.back}>
+                      <span className={styles.spineRight} aria-hidden="true" />
                       <span className={styles.backBand}>赞助 · TIP</span>
                       <span className={styles.backBody}>
-                        <img
-                          className={`${styles.code} ${styles.codeTip}`}
-                          src={ASSETS.tip}
-                          width={648}
-                          height={648}
-                          alt="微信赞助码"
-                          draggable={false}
-                        />
+                        <button
+                          type="button"
+                          data-code="tip"
+                          ref={opened && !focusPage ? tipRef : null}
+                          className={styles.zoomBtn}
+                          tabIndex={opened && !focusPage ? 0 : -1}
+                          aria-label={focusPage ? '返回双页' : '放大微信赞助码'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            zoom(focusPage ? null : 'tip', e.detail ? 'pointer' : 'keyboard');
+                          }}
+                        >
+                          <img
+                            className={`${styles.code} ${styles.codeTip}`}
+                            src={ASSETS.tip}
+                            width={648}
+                            height={648}
+                            alt="微信赞助码"
+                            draggable={false}
+                          />
+                        </button>
                         <span className={styles.quote}>
                           {TIP.quote[0]}
                           <br />
@@ -302,34 +572,49 @@ export default function IdBadge() {
                         {MICROPRINT}
                       </span>
                     </div>
-                  </div>
+                  </InnerPage>
 
                   {/* 左翼：绕右边缘（书脊）翻转。合上=正面工牌，翻开=联系方式 */}
                   <div className={`${styles.page} ${styles.leaf} ${opened ? styles.leafOpen : ''}`}>
-                    <div
+                    <InnerPage
                       className={`${styles.face} ${styles.faceInner}`}
                       aria-hidden={opened ? undefined : true}
+                      zoomHidden={focusPage === 'tip'}
                     >
                       <div className={styles.back}>
+                        <span className={styles.spineLeft} aria-hidden="true" />
                         <span className={styles.backBand}>联系 · WECHAT</span>
                         <span className={styles.backBody}>
-                          <span className={styles.nickname}>{CONTACT.nickname}</span>
-                          <span className={styles.region}>{CONTACT.region}</span>
-                          <img
-                            className={`${styles.code} ${styles.codeContact}`}
-                            src={ASSETS.contact}
-                            width={801}
-                            height={801}
-                            alt="微信联系方式二维码"
-                            draggable={false}
-                          />
+                          <span data-selectable className={styles.nickname}>{CONTACT.nickname}</span>
+                          <span data-selectable className={styles.region}>{CONTACT.region}</span>
+                          <button
+                            type="button"
+                            data-code="contact"
+                            ref={opened && !focusPage ? contactRef : null}
+                            className={styles.zoomBtn}
+                            tabIndex={opened && !focusPage ? 0 : -1}
+                            aria-label={focusPage ? '返回双页' : '放大微信联系码'}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              zoom(focusPage ? null : 'contact', e.detail ? 'pointer' : 'keyboard');
+                            }}
+                          >
+                            <img
+                              className={`${styles.code} ${styles.codeContact}`}
+                              src={ASSETS.contact}
+                              width={801}
+                              height={801}
+                              alt="微信联系方式二维码"
+                              draggable={false}
+                            />
+                          </button>
                           <span className={styles.backCaption}>{CONTACT.hint}</span>
                         </span>
                         <span className={styles.backMicro} aria-hidden="true">
                           {MICROPRINT}
                         </span>
                       </div>
-                    </div>
+                    </InnerPage>
 
                     <div className={`${styles.face} ${styles.faceOuter}`}>
                       {/* 倾斜钩子挂在这层：它不转，只收指针、量尺寸、挂变量；给景深。
@@ -341,10 +626,12 @@ export default function IdBadge() {
                           className={styles.card}
                           onClick={(e) => {
                             e.stopPropagation(); // 免得跨页的 toggle 再翻一次
-                            toggle();
+                            const source = e.detail ? 'pointer' : 'keyboard';
+                            if (focusPage) zoom(null, source);
+                            else toggle(source);
                           }}
                           aria-expanded={opened}
-                          aria-label={opened ? '合上工牌' : '翻开工牌，查看联系方式与赞助码'}
+                          aria-label={focusPage ? '返回双页' : opened ? '合上工牌' : '翻开工牌，查看联系方式与赞助码'}
                         >
                           <span className={styles.band}>
                             <BandArt />
@@ -354,7 +641,7 @@ export default function IdBadge() {
                           </span>
 
                           <span className={styles.photoFrame}>
-                            <img className={styles.photo} src={ASSETS.avatar} alt="作者卡通形象" />
+                            <img className={styles.photo} draggable={false} src={ASSETS.avatar} alt="作者卡通形象" />
                           </span>
 
                           <span className={styles.name}>{IDENTITY.name}</span>
@@ -392,9 +679,26 @@ export default function IdBadge() {
 
             <div className={styles.hintRow}>
               <span className={styles.hint}>
-                {opened ? '再次点击工牌合上' : '点击工牌翻开 · 联系方式与赞助码'}
+                {focusPage ? '← → 切码 · 点页面返回双页' : opened ? '点击二维码放大 · 右滑合上' : '点击或左滑翻开 · 上滑收起'}
               </span>
-              <button ref={stowRef} type="button" className={styles.stowBtn} onClick={stow}>
+              {focusPage && (
+                <button ref={switchRef} type="button" className={styles.actionBtn}
+                  onClick={(e) => zoom(focusPage === 'contact' ? 'tip' : 'contact', e.detail ? 'pointer' : 'keyboard')}>
+                  {focusPage === 'contact' ? '赞助码' : '联系码'}
+                </button>
+              )}
+              {opened && (
+                <button ref={actionRef} type="button" className={styles.actionBtn}
+                  onClick={(e) => {
+                    const source = e.detail ? 'pointer' : 'keyboard';
+                    if (focusPage) zoom(null, source);
+                    else toggle(source);
+                  }}>
+                  {focusPage ? '返回双页' : '合上工牌'}
+                </button>
+              )}
+              <button ref={stowRef} type="button" className={styles.stowBtn}
+                onClick={(e) => stow(e.detail ? 'pointer' : 'keyboard')}>
                 收起工牌
               </button>
             </div>
@@ -403,7 +707,8 @@ export default function IdBadge() {
       )}
 
       <span className={styles.srOnly} role="status">
-        {visible ? (opened ? '工牌已翻开' : '工牌已取出') : '工牌已收起'}
+        {!visible ? '工牌已收起' : focusPage === 'contact' ? '已放大微信联系码'
+          : focusPage === 'tip' ? '已放大微信赞助码' : opened ? '工牌已翻开' : '工牌已取出'}
       </span>
     </>
   );

@@ -35,12 +35,13 @@
   cursor: pointer;
   perspective: 320px;
   filter: drop-shadow(0 6px 10px rgba(26, 26, 46, 0.22));
-  transition: filter 260ms ease;
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 260ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .ribbon:hover,
 .ribbon:focus-visible {
+  transform: translateY(3px);
   filter: drop-shadow(0 9px 14px rgba(26, 26, 46, 0.3));
 }
 
@@ -85,11 +86,6 @@
   /* 绕挂点轻微摆动才像织带；静止不动时那个折角只会显得僵 */
   transform-origin: 50% 0;
   animation: ribbonSway 6.2s ease-in-out infinite;
-}
-
-.ribbon:hover .ribbonTail,
-.ribbon:focus-visible .ribbonTail {
-  animation-duration: 2.6s;
 }
 
 /* 窄屏下卡片内边距收窄，标题左缘跟着左移，丝带得再往外挪一点才不压字 */
@@ -140,6 +136,7 @@
   z-index: 900;
   display: grid;
   place-items: center;
+  overflow: clip;
   background: color-mix(in srgb, #060b18 62%, transparent);
   /* 不要手写 -webkit- 前缀，理由同 Exam.module.css 的解锁层 */
   backdrop-filter: blur(13px) saturate(0.85);
@@ -149,7 +146,7 @@
 
 .overlayLeaving {
   animation: badgeFadeOut 640ms 120ms ease-in both;
-  pointer-events: none;
+  cursor: default;
 }
 
 /*
@@ -195,8 +192,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1rem;
   cursor: default;
+}
+
+.stageZoom {
+  --page-w: min(300px, calc(100vw - 2rem), calc((100vh - 7.5rem) * 54 / 85.6));
+  width: var(--page-w);
 }
 
 /* ============ 挂绳：织带 + 压扣 + 开口圈 + 鸭嘴扣 ============ */
@@ -442,6 +444,51 @@
   animation: badgeRetract 700ms cubic-bezier(0.5, 0, 0.75, 0.35) both;
 }
 
+/* 独立 translate 保留落下和收回时的 transform。 */
+.flyer,
+.lanyard {
+  translate: 0 var(--pull-y, 0px);
+  transition: translate 360ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.stageOpen .lanyard {
+  translate: 0 calc(var(--u) * -26);
+}
+
+.stage[data-gesture='pull'] .flyer,
+.stage[data-gesture='pull'] .lanyard {
+  transition: none;
+}
+
+.stageOpen[data-gesture='pull'] .lanyard {
+  translate: 0 calc(var(--pull-y, 0px) - var(--u) * 26);
+}
+
+.stage[data-gesture='flip'] .lanyard {
+  translate: 0 calc(var(--u) * -26 * var(--flip-p, 0));
+  transition: none;
+}
+
+.stage[data-gesture='flip'] .spread {
+  transform: translateX(calc(-25% * (1 - var(--flip-p, 0))));
+  transition: none;
+}
+
+.stage[data-gesture='flip'] .leaf {
+  transform: translateZ(2px) rotateY(calc(180deg * (1 - var(--flip-p, 0))));
+  transition: none;
+}
+
+.stage[data-gesture='flip'] .rightPage {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.stage[data-gesture] .tiltHost > .card {
+  transform: none;
+  transition: none;
+}
+
 /* 尺寸自适应单独一层：和「翻页 translateX」「飞走 transform」互不打架 */
 .fit {
   /* 不再做 scale 适配（见 .stage 注释）；保留一层便于将来单独做过渡 */
@@ -449,6 +496,8 @@
 }
 
 .spread {
+  touch-action: pinch-zoom;
+  user-select: none;
   position: relative;
   width: calc(var(--page-w) * 2);
   height: var(--page-h);
@@ -461,6 +510,31 @@
 
 .spreadOpen {
   transform: translateX(0);
+}
+
+.spreadZoomContact {
+  transform: translateX(25%);
+}
+
+.spreadZoomTip {
+  transform: translateX(-25%);
+}
+
+/* The invisible half of the spread must not intercept backdrop taps. */
+.stageZoom .flyer {
+  pointer-events: none;
+}
+
+.stage[data-zoom-settling] .spread,
+.stage[data-zoom-settling] .leaf,
+.stageZoom .spread,
+.stageZoom .leaf {
+  transition: none;
+}
+
+.stageZoom .back {
+  pointer-events: auto;
+  cursor: zoom-out;
 }
 
 /* 翻开后，卡片按钮（此时读作「合上工牌」）转到了背面，它自己的焦点环也跟着看不见。
@@ -489,6 +563,15 @@
 .spreadOpen > .rightPage {
   visibility: visible;
   transition-delay: 0s;
+}
+
+.spreadZoomContact > .rightPage,
+.spreadZoomTip .faceInner,
+.spreadZoomContact > .rightPage .back,
+.spreadZoomTip .faceInner .back {
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
 }
 
 /* 左翼绕右边缘（书脊）翻转；translateZ 抬 2px 避免合上时与右页共面闪烁 */
@@ -692,7 +775,7 @@
   object-fit: cover;
 }
 
-/* 名字用站内内容字体（CMU Serif），与经典区的标题体系一致 */
+/* 名字用站内内容字体（Source Serif 4），与经典区的标题体系一致 */
 .name {
   display: block;
   margin-top: calc(var(--u) * 13);
@@ -804,6 +887,7 @@
   display: block;
   color: var(--ink-2);
   font: 400 max(6px, calc(var(--u) * 8.4)) / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
   letter-spacing: 0.14em;
   white-space: nowrap;
 }
@@ -927,6 +1011,38 @@
   pointer-events: none;
 }
 
+.stageZoom .spreadOpen:has(.card:focus-visible) {
+  outline: none;
+}
+
+.stageZoom .spreadOpen:has(.card:focus-visible) .back {
+  outline: 2px solid #fff;
+  outline-offset: calc(var(--u) * 5);
+}
+
+.spineLeft,
+.spineRight {
+  position: absolute;
+  inset-block: 0;
+  width: calc(var(--u) * 16);
+  pointer-events: none;
+  background: linear-gradient(to right, rgb(17 25 48 / 16%), rgb(17 25 48 / 5%) 30%, transparent);
+}
+
+.spineLeft {
+  right: 0;
+  transform: rotate(180deg);
+}
+
+.spineRight {
+  left: 0;
+}
+
+.stageZoom .spineLeft,
+.stageZoom .spineRight {
+  visibility: hidden;
+}
+
 /* 两页头带与正面同一套品牌蓝 + 坐标纸 */
 .backBand {
   display: block;
@@ -953,6 +1069,13 @@
   padding: calc(var(--u) * 10) calc(var(--u) * 20);
 }
 
+.nickname,
+.region {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
 .nickname {
   display: block;
   color: var(--ink);
@@ -966,6 +1089,24 @@
   color: var(--ink-3);
   font: 500 calc(var(--u) * 11.5) / 1.2 var(--font-content);
   letter-spacing: 0.04em;
+}
+
+.zoomBtn {
+  display: block;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.zoomBtn:focus-visible {
+  outline: 2px solid var(--brand-deep);
+  outline-offset: 2px;
+}
+
+.stageZoom .zoomBtn {
+  cursor: zoom-out;
 }
 
 /* 码：原图像素原样显示，不加滤镜、不调透明度、不混合，四周的静区就是图里自带的白边 */
@@ -1026,19 +1167,26 @@
 .hintRow {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
+  width: min(32rem, 100vw - 2rem);
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   animation: badgeHintIn 620ms 1250ms ease-out both;
 }
 
 .hint {
+  flex-basis: 100%;
+  text-align: center;
   color: #9fc4ee;
   font-family: var(--font-ui);
   font-size: 0.78rem;
   letter-spacing: 0.04em;
 }
 
+.actionBtn,
 .stowBtn {
-  padding: 0.4rem 0.85rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.65rem;
   border: 1px solid rgb(126 186 255 / 34%);
   border-radius: 999px;
   background: rgb(13 20 40 / 72%);
@@ -1048,11 +1196,13 @@
   transition: border-color 200ms ease, background 200ms ease;
 }
 
+.actionBtn:hover,
 .stowBtn:hover {
   border-color: #6fc3ff;
   background: rgb(27 79 156 / 55%);
 }
 
+.actionBtn:focus-visible,
 .stowBtn:focus-visible {
   outline: 2px solid #6fc3ff;
   outline-offset: 2px;
@@ -1133,9 +1283,7 @@
   .hintRow,
   .ribbon:hover .ribbonSheen,
   .ribbon:focus-visible .ribbonSheen,
-  .ribbonTail,
-  .ribbon:hover .ribbonTail,
-  .ribbon:focus-visible .ribbonTail {
+  .ribbonTail {
     animation: none;
   }
 
@@ -1147,12 +1295,15 @@
     transform: none;
   }
 
+  .flyer,
+  .lanyard,
   .fit,
   .spread,
   .leaf,
   .rightPage,
   .ribbon,
   .card,
+  .tiltHost[data-tilting] > .card,
   .sheen,
   .sheen::before,
   .holo::before {
@@ -1172,11 +1323,8 @@
 }
 
 /* 光效关（<html data-fx="off">，见 lib/fx）：丝带的摆动是纯装饰的无限循环，停掉。
-   前缀 :root[data-fx] 多出 (0,2,0)，连 hover / 焦点时改节奏的那两条也一并压住。
    倾斜与扫光由钩子管（光效关时一个监听都不挂），这里再把扫光层整个摘掉兜底 */
-:global(:root[data-fx='off']) .ribbonTail,
-:global(:root[data-fx='off']) .ribbon:hover .ribbonTail,
-:global(:root[data-fx='off']) .ribbon:focus-visible .ribbonTail {
+:global(:root[data-fx='off']) .ribbonTail {
   animation: none;
 }
 
