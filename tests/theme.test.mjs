@@ -376,21 +376,43 @@ test('each swatch paints its own theme with the exact colours of globals.css', (
   assert.match(src, /light: styles\.swatchLight, dark: styles\.swatchDark, sepia: styles\.swatchSepia/);
 });
 
+/** 迷你工牌自身宽度下限 + 8px 呼吸缝（跟着 IdBadge.module.css 实时推导） */
+function minPassClearance(badgeCss) {
+  const body = cascade(badgeCss, '.passBody');
+  return (
+    2 +
+    px(cascade(badgeCss, '.passSpine').width) +
+    px(cascade(badgeCss, '.passAvatar').width) +
+    px(body.gap) +
+    px(body['padding-left']) +
+    px(body['padding-right']) +
+    16 +
+    8
+  );
+}
+
 test('narrow screens make room for three round buttons, not two', () => {
   const examCss = fs.readFileSync('src/components/exam/Exam.module.css', 'utf8');
   const langCss = fs.readFileSync('src/components/LangToggle.module.css', 'utf8');
-  const css = fs.readFileSync(TOGGLE_CSS, 'utf8');
-  const lang = cascade(langCss, '.toggle');
-  // 配置页的页签：右浮动的占位装得下整簇（最左那颗的右偏移 + 钮宽）
-  const reserve = cascade(examCss, '.zoneTabs::before', { media: '(max-width: 639px)' });
-  assert.equal(reserve.float, 'right');
-  assert.ok(px(reserve.width) >= px(cascade(css, '.anchor').right) + px(lang.width), '让出来的宽度装不下三颗圆钮');
+  const badgeCss = fs.readFileSync('src/components/badge/IdBadge.module.css', 'utf8');
+  const clusterHeight = px(cascade(langCss, '.toggle').height);
+  const clearance = minPassClearance(badgeCss);
 
-  // 卡组的标题与进度面板的「返回 + 标题」：窄屏（视口 < 440，三颗圆钮会压上去的那一档）整行挪到圆钮底边之下
-  const clusterHeight = px(lang.height);
+  // 窄屏默认规则（无 max-width: 639px 空档，639.5px 等小数视口也照样避让）
+  const tabs = cascade(examCss, '.zoneTabs');
+  assert.ok(px(tabs['padding-top']) >= clusterHeight);
+  assert.equal(tabs['padding-left'], undefined);
+  assert.equal(tabs.display, 'flex');
+
   const deckHead = cascade(fs.readFileSync('src/components/deck/Deck.module.css', 'utf8'), '.head', { media: '(max-width: 439px)' });
   assert.ok(px(deckHead['padding-top']) >= clusterHeight, '卡组标题没让到圆钮底下');
   const progressCss = fs.readFileSync('src/components/progress/Progress.module.css', 'utf8');
+  for (const options of [{}, { media: '(max-width: 640px)' }]) {
+    const panel = cascade(progressCss, '.panel', options);
+    const head = cascade(progressCss, '.head', options);
+    assert.ok(evalLength(panel['padding-left']) + px(head['padding-left']) >= clearance);
+  }
+  assert.equal(cascade(progressCss, '.head', { media: '(max-width: 439px)' })['padding-left'], '0');
   const panelTop = evalLength(cascade(progressCss, '.panel', { media: '(max-width: 640px)' })['padding-top']);
   const headTop = px(cascade(progressCss, '.head', { media: '(max-width: 439px)' })['padding-top']);
   assert.ok(panelTop + headTop >= clusterHeight, `进度面板的返回钮与标题离面板顶边 ${panelTop + headTop}px，没让到圆钮底下`);
@@ -401,20 +423,25 @@ test('the zone tabs keep clear of the round-button cluster at wide widths too (�
   // 几何：圆钮簇贴着舞台右缘、宽 W（最左那颗的右偏移 + 钮宽）、高 H；页签这一排的内容右缘 = 舞台宽 − 右内边距。
   // 只要右内边距 ≥ W，不论舞台多宽（608–640px）、折几行、中英文，页签都在圆钮簇左边
   const examCss = fs.readFileSync('src/components/exam/Exam.module.css', 'utf8');
+  const badgeCss = fs.readFileSync('src/components/badge/IdBadge.module.css', 'utf8');
   const lang = cascade(fs.readFileSync('src/components/LangToggle.module.css', 'utf8'), '.toggle');
   const W = px(cascade(fs.readFileSync(TOGGLE_CSS, 'utf8'), '.anchor').right) + px(lang.width);
   assert.equal(W, 136, '圆钮簇的宽度变了，核一下窄屏与宽屏两处让位');
+  const clearance = minPassClearance(badgeCss);
 
   const base = cascade(examCss, '.zoneTabs');
   assert.equal(base.display, 'flex', '宽屏是一排 flex：右内边距对每一行都生效（不像浮动只管第一行）');
   assert.equal(base['flex-wrap'], 'wrap');
-  assert.equal(base['padding-right'], undefined, '顶格规则不该另写右内边距（会和窄屏的浮动占位叠加）');
+  assert.equal(base['padding-left'], undefined);
+  assert.equal(base['padding-right'], undefined);
+  assert.ok(px(base['padding-top']) >= px(lang.height), '窄屏默认在顶部控件下方铺满整行，且无 639–640px 小数视口空档');
+  assert.ok(px(base['min-height']) >= px(lang.height));
   const wide = cascade(examCss, '.zoneTabs', { media: '(min-width: 640px)' });
+  assert.equal(wide['padding-top'], '0');
+  assert.ok(px(wide['padding-left']) >= clearance);
   const pr = px(wide['padding-right']);
   for (const stage of [608, 620, 640]) {
     const contentRight = stage - pr;
     assert.ok(contentRight <= stage - W, `舞台 ${stage}px：页签右缘 ${contentRight} 伸进了圆钮簇（左缘 ${stage - W}）`);
   }
-  // 窄屏那一档不吃这条右内边距（那里靠浮动占位只让第一行）
-  assert.equal(cascade(examCss, '.zoneTabs', { media: '(max-width: 639px)' })['padding-right'], undefined);
 });

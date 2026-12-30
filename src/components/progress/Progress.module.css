@@ -16,8 +16,8 @@
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  /* 给工牌丝带让出一条道，否则标题首字被压住 */
-  padding-left: 26px;
+  /* 加上面板内边距，标题行距左缘至少 88px。 */
+  padding-left: 68px;
   margin-bottom: 1rem;
 }
 
@@ -466,6 +466,10 @@
     padding: 1rem 0.9rem 1.2rem;
   }
 
+  .head {
+    padding-left: 74px;
+  }
+
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -475,12 +479,11 @@
   }
 }
 
-/* 窄屏：舞台右上角那簇三颗圆钮（配色、光效、中/英，占 136 × 40）压在面板顶边上。视口窄于约 372px 时
-   「返回 + 标题」这一行会伸到最左那颗底下（360 宽英文压上 8px）：这一档把这一行挪到圆钮底边之下。
-   断点与卡组标题让位的同一档（Deck.module.css 的 max-width: 439px），两处一起变 */
+/* 与卡组同一断点：标题移到顶部控件下方，与下方内容左对齐。 */
 @media (max-width: 439px) {
   .head {
     padding-top: 30px;
+    padding-left: 0;
   }
 }
 

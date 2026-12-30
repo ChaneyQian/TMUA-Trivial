@@ -1928,3 +1928,14 @@ Mock「Answers are marked when the exam ends. The countdown keeps running while 
   - 翻开双页或实时揭页时挂绳同步上抬 `-26u` 避让书脊顶边与焦点环；内页书脊边缘加独立装饰性折痕阴影（`spineLeft` / `spineRight`，不作二维码祖先、零混色/滤镜）；丝带悬停改为平滑下垂 `3px`（去掉破坏摆动相位的 `animation-duration` 跳变，且遵守 P8-A4 纪律不加 `:active`）。
   - 翻开后点击任一二维码进入单页放大聚焦（`.stageZoom` 将窄屏页宽由 171.5px / 144px 扩至最高 300px，仍严格 ≤ 1× 原图像素、纯白底无改色），退出放大时通过双帧 `data-zoom-settling` 消除横向甩动。
 - **交叉审查与实测**：经 `codex-bridge` 独立只读交叉审查检出 4 项必改 + 5 项建议项全部回修；无头 Chrome 1280×820 与 375×812 实测确认 5 套字体实际加载、`tabular-nums`、拖拽翻页、375px 单页 300px 居中放大、分层 `Esc` 及焦点安全迁出均通过；全仓 `npm run build` 与 `npm test`（503 / 503）全绿。
+
+### 三、收起态静态重设计：停靠式水平迷你工牌（替换左上角悬空飘带）
+- **原问题**：大厅改版为堆叠卡片后，选区一级页与配置页签区均无供飘带翻折夹持的卡片上缘，原 3D 竖向蓝丝带（`top: -15px; left: -7px`）悬空且探出舞台；写死亮蓝在护眼（Sepia）主题下与暖纸配色冲突；且依赖 `ribbonSway 6.2s infinite` 持续摆动才能掩盖静止折角的僵硬感。
+- **重设计（`IdBadge.tsx` + `IdBadge.module.css`）**：
+  - 将收起态改为水平停靠在 `.stage` 左上角（`top: 0; left: 0; height: 40px; border-radius: 12px`）的**迷你作者证件牌**，与右上角三颗 `40px` 工具圆钮严格齐平、远近层级一致，但以微型横版证件轮廓（`12px` 主题强调色脊带 + 镂空 `var(--bg)` 挂绳孔槽 + `26px` 圆形作者头像 + `IBM Plex Mono` `ID` 标识）区别于右侧系统开关；
+  - 全面跟随 `--surface` / `--border` / `--text` / `--accent` / `--bg` 主题变量（并补齐 `color-mix()` 前置实色回退），亮色、深色、护眼三主题原生协调；卡片本体展开态仍保持独立白 PVC 实体卡；
+  - 彻底移除收起态全部循环动画（`ribbonSway` / `ribbonSheen`），静置态完全安静；悬停/键盘聚焦仅给 `-1px` 微抬与描边加深（`ID` 字色保持 `--text` 避免浅色主题对比度跌破 4.5:1），减动效下同步关闭位移动效，继续严格遵守 P8-A4 纪律无 `:active`。
+- **三视图避让与实测**：
+  - `Exam.module.css` `.zoneTabs` 改为窄屏默认 `padding-top: 48px`（整排落于 40px 顶栏下方铺满舞台，彻底消除 639–640px 小数视口空档与旧右浮动缩进），`≥ 640px` 覆写 `padding-top: 0; padding-left: 88px; padding-right: 140px`；
+  - `Progress.module.css` `.head` 在 `> 640px` 留 `padding-left: 68px`、`440–640px` 留 `74px`、`≤ 439px` 落到顶栏下方并归零左内边距；
+  - 经 `codex-bridge` 独立只读交叉审查检出 2 项必改（639–640px 小数视口空档、浅色悬停字色 4.39:1 对比度）及 `color-mix()` 回退与动态宽测断言全部回修；无头 Chrome 25 项多视图（Deck / Zone / Progress）× 5 视口（320 / 375 / 440 / 640 / 1280）× 三主题 × 中英双语实测零碰撞、零横向溢出、零静置动画、展开收起正常。

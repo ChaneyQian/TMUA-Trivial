@@ -1,6 +1,6 @@
 'use client';
 
-// 工牌展示：首登时挂绳吊着工牌落下 → 之后收成设置卡左上角的 3D 丝带 → 点丝带再取出。
+// 工牌展示：首登时挂绳吊着工牌落下 → 之后收成舞台左上角的横向迷你工牌 → 点迷你工牌再取出。
 // 工牌本体是独立浮层（不嵌在题库展示卡里），翻开后变成左右双页：左联系方式、右赞助。
 //
 // P8-B（2026-09）：正面做成实体证件——CR80 竖版比例、切边 + 倒角高光、冲孔 + 金属鸭嘴扣、
@@ -141,7 +141,7 @@ export default function IdBadge() {
   const stowRef = useRef<HTMLButtonElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const reducedRef = useRef(false);
-  /** 这次落下是首登自动落下（没有任何用户操作）还是点丝带取出 */
+  /** 这次落下是首登自动落下（没有任何用户操作）还是点迷你工牌取出 */
   const autoDropRef = useRef(false);
 
   // 只在静止挂着、且合着（正面朝外）时跟手；落下 / 收起的摆动里不叠倾斜。
@@ -174,7 +174,7 @@ export default function IdBadge() {
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
-  // 首登才主动落下；之后默认收着，靠丝带召回。
+  // 首登才主动落下；之后默认收着，靠迷你工牌召回。
   // 首次进站的片头在播时先等它关（lib/intro 的 afterIntro）：两层整屏遮罩不叠在一起；片头不自动播时立刻照旧
   useEffect(
     () =>
@@ -456,7 +456,7 @@ export default function IdBadge() {
 
   // 焦点移进浮层（模态对话框的本分）。首登自动落下时页面上还没有任何操作，
   // 浏览器会把这次程序聚焦当成键盘聚焦、亮起焦点环——一圈贴着卡边的光圈读起来像卡的描边。
-  // 那一次静默聚焦；键盘用户一按键焦点环照常出现，点丝带取出则交给浏览器自己判断
+  // 那一次静默聚焦；键盘用户一按键焦点环照常出现，点迷你工牌取出则交给浏览器自己判断
   useEffect(() => {
     if (stage === 'resting') badgeRef.current?.focus(autoDropRef.current ? QUIET_FOCUS : undefined);
   }, [stage]);
@@ -472,10 +472,19 @@ export default function IdBadge() {
         aria-label={visible ? '工牌已取出' : '取出作者工牌'}
         title="作者工牌"
       >
-        <span className={styles.ribbonFold} aria-hidden="true" />
-        <span className={styles.ribbonTail} aria-hidden="true">
-          <span className={styles.ribbonSheen} />
-          <span className={styles.ribbonWord}>ID</span>
+        <span className={styles.passSpine} aria-hidden="true">
+          <span className={styles.passSlot} />
+        </span>
+        <span className={styles.passBody} aria-hidden="true">
+          <img
+            className={styles.passAvatar}
+            src={ASSETS.avatar}
+            width={26}
+            height={26}
+            alt=""
+            draggable={false}
+          />
+          <span className={styles.passLabel}>ID</span>
         </span>
       </button>
 

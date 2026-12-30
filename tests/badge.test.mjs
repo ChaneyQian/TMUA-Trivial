@@ -83,7 +83,7 @@ test('the ID badge ships its avatar and both cropped codes as static assets', ()
   assert.doesNotMatch(component, /contact-qr\.png|tip-qr\.png/);
 });
 
-test('the badge drops on first visit only, then lives behind the ribbon', () => {
+test('the badge drops on first visit only, then opens from the mini pass', () => {
   const component = fs.readFileSync(componentPath, 'utf8');
 
   // 键名本身登记在 lib/storage.ts（见 storage.test.mjs），组件只负责用对那一个
@@ -593,7 +593,13 @@ test('the front is a CR80 card with a cut edge, a bevel highlight and a two-laye
   assert.match(focus['outline-offset'], /var\(--u\)/);
 
   // 实体卡不随主题重刷漆：不引页面的主题 token，也没有按主题改写的规则
-  assert.doesNotMatch(stripComments(css), /var\(--(text|text-muted|border|surface|surface-alt|bg|accent|accent-light)\)/);
+  const themeToken = /var\(--(text|text-muted|border|surface|surface-alt|bg|accent|accent-light)\)/;
+  for (const { selector, body } of parseRules(stripComments(css))) {
+    if (!themeToken.test(body)) continue;
+    for (const part of selector.split(',')) {
+      assert.match(part.trim(), /^\.(?:ribbon|passSpine|passSlot|passBody|passAvatar|passLabel)(?::hover|:focus-visible)?$/);
+    }
+  }
   assert.doesNotMatch(css, /data-theme/);
 });
 
@@ -860,21 +866,49 @@ test('the smallest print on the card still has a readable floor on 375px and 320
   }
 });
 
-test('the stowed badge is a 3D ribbon anchored to the setup stage corner', () => {
+test('the stowed badge is a static horizontal ID pass docked to the setup stage', () => {
   const css = fs.readFileSync(cssPath, 'utf8');
   const examCss = fs.readFileSync('src/components/exam/Exam.module.css', 'utf8');
   const exam = fs.readFileSync('src/components/exam/ExamApp.tsx', 'utf8');
 
   assert.match(exam, /<IdBadge\s*\/>/);
-  // 丝带绝对定位吊在左上角，需要一个 position: relative 的参照。
-  // 堆叠卡片改版后真正的锚点是 .stage（选区一级页没有 .setupCard，
-  // 两态得共用一个锚），几何与改版前一致；见 tests/deck.test.mjs。
-  // 下面这条留着是兼容性约定：.setupCard 仍是定位上下文，
-  // 丝带要挂回卡片本身时不必再改 CSS。
-  assert.match(examCss, /\.setupCard\s*\{[\s\S]*?position:\s*relative/);
-  assert.match(css, /\.ribbon\s*\{[\s\S]*?position:\s*absolute/);
-  assert.match(css, /\.ribbon\s*\{[\s\S]*?perspective:/);
-  assert.match(css, /\.ribbonFold[\s\S]*?rotateX\(/);
-  assert.match(css, /clip-path:\s*polygon/);
-  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  for (const anchor of ['.stage', '.setupCard']) {
+    assert.equal(cascade(examCss, anchor).position, 'relative');
+  }
+  const pass = cascade(css, '.ribbon');
+  assert.equal(pass.position, 'absolute');
+  assert.equal(pass.top, '0');
+  assert.equal(pass.left, '0');
+  assert.equal(pass.height, '40px');
+  assert.equal(pass.display, 'inline-flex');
+  assert.equal(pass.background, 'var(--surface)');
+  assert.equal(pass.border, '1px solid var(--border)');
+  assert.match(cascade(css, '.passSpine').background, /var\(--accent\)/);
+  assert.equal(cascade(css, '.passSlot').background, 'var(--bg)');
+  assert.equal(cascade(css, '.passAvatar').width, '26px');
+  assert.equal(cascade(css, '.passLabel').color, 'var(--text)');
+  assert.equal(cascade(css, '.ribbon:hover .passLabel').color, undefined, '悬停时 ID 字色保持 --text，浅色主题不降到 4.5:1 以下');
+  const src = fs.readFileSync(componentPath, 'utf8');
+  const trigger = jsxByClass(src, 'ribbon')[0].attrs;
+  assert.equal(trigger.get('ref'), '{ribbonRef}');
+  assert.equal(trigger.get('type'), '"button"');
+  assert.equal(trigger.get('onClick'), '{show}');
+  assert.equal(trigger.get('aria-expanded'), '{visible}');
+  assert.equal(trigger.get('aria-label'), "{visible ? '工牌已取出' : '取出作者工牌'}");
+  assert.equal(trigger.get('title'), '"作者工牌"');
+  for (const part of ['passSpine', 'passBody']) {
+    assert.equal(jsxByClass(src, part)[0].attrs.get('aria-hidden'), '"true"');
+  }
+  assert.equal(jsxByClass(src, 'passSlot').length, 1);
+  const avatar = jsxByClass(src, 'passAvatar')[0].attrs;
+  assert.equal(avatar.get('src'), '{ASSETS.avatar}');
+  assert.equal(avatar.get('alt'), '""');
+  assert.equal(avatar.get('draggable'), '{false}');
+  assert.match(src, /styles\.passLabel\}>ID<\/span>/);
+  assert.doesNotMatch(css, /\binfinite\b/);
+  const reduced = { media: '(prefers-reduced-motion: reduce)' };
+  assert.equal(cascade(css, '.ribbon', reduced).transition, 'none');
+  for (const state of [':hover', ':focus-visible']) {
+    assert.equal(cascade(css, '.ribbon' + state, reduced).transform, 'none');
+  }
 });

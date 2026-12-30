@@ -242,7 +242,6 @@ test('every endless animation behind an overlay is paused while the overlay is u
   assert.deepEqual(offenders, [], `遮罩开着时还在跑的无限动画：\n  ${offenders.join('\n  ')}`);
   // 全仓搜 infinite 逐条核过的那几样都在册（新写一条无限动画不配暂停，上面那条就会红）
   for (const expected of [
-    'components/badge/IdBadge.module.css ribbonTail',
     'components/ambient/Ambient.module.css spotA',
     'components/ambient/Ambient.module.css spotB',
     'components/ambient/Ambient.module.css spotC',

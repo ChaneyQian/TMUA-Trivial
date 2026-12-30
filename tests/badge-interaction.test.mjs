@@ -83,7 +83,7 @@ test('zoom centers one page within the viewport and preserves the native pixel l
   }
 });
 
-test('paper creases are decorative siblings and the ribbon keeps its sway phase', () => {
+test('paper creases are decorative siblings and the mini pass stays still at rest', () => {
   const src = code(source);
   for (const [page, spine] of [['rightPage', 'spineRight'], ['faceInner', 'spineLeft']]) {
     const inside = jsxChildren(src, jsxByClass(src, page)[0]);
@@ -98,7 +98,8 @@ test('paper creases are decorative siblings and the ribbon keeps its sway phase'
   }
   assert.equal(cascade(css, '.stageOpen .lanyard').translate, '0 calc(var(--u) * -26)');
   assert.match(cascade(css, ".stage[data-gesture='flip'] .lanyard").translate, /--flip-p/);
-  assert.equal(cascade(css, '.ribbon:hover').transform, 'translateY(3px)');
+  assert.equal(cascade(css, '.ribbon:hover').transform, 'translateY(-1px)');
+  assert.doesNotMatch(css, /ribbonSway|\binfinite\b/);
   assert.doesNotMatch(css, /:active\b/);
   assert.doesNotMatch(css, /animation-duration/);
   for (const part of ['.nickname', '.region']) assert.equal(cascade(css, part)['user-select'], 'text');

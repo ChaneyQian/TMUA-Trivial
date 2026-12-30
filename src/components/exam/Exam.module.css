@@ -23,7 +23,6 @@
 /* ============ 设置页 / 成绩页外壳 ============ */
 
 .setupCard {
-  /* 工牌收起后的丝带靠这个定位吊在左上角，故意越过卡片上边缘（不能裁掉溢出） */
   position: relative;
   margin: max(1rem, 3vh) auto 2rem;
   box-sizing: border-box;
@@ -1407,8 +1406,7 @@
 
 /* ============ 堆叠卡片架构：选区(deck) ↔ 配置面板 的共用外壳 ============ */
 
-/* 丝带锚点。deck 一级页没有 .setupCard，定位参照上提到这一层，两态共用一个锚，
-   丝带的落位与改版前一致。禁止 overflow: hidden——丝带故意越过上边缘。 */
+/* 三个设置视图共用的定位参照，左上角放迷你工牌，右上角放圆钮。 */
 .stage {
   position: relative;
   box-sizing: border-box;
@@ -1449,55 +1447,22 @@
   }
 }
 
-/* deck 收纳成的顶部小页签 */
+/* deck 收纳成的顶部小页签：窄屏默认整体让到顶部 40px 控件下方，宽屏（≥ 640）再收进左右两翼之间，避免 639–640px 小数视口出现空档 */
 .zoneTabs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
-  /* 给丝带让出一条道，否则页签首字被压住 */
-  padding-left: 26px;
+  min-height: 40px;
+  padding-top: 48px;
   margin-bottom: 0.6rem;
 }
 
-/* 宽屏（≥ 640）：页签这一排与右上角那簇圆钮（配色、光效、中/英，占舞台右上 136 × 40）在同一水平带上。
-   整排右侧让出圆钮簇的宽度（136 + 4px 余量）：英文五个页签合计约 490px，舞台 608–640px 时
-   原先最后一个「04 Standard Bank」会伸到配色钮底下（640 宽压上 40px、672 起压上 9px）。
-   让位之后英文折成两行（第二行只有「04 Standard Bank」），中文仍是一行。
-   P10 加了第五个页签「05 密卷」之后，中英文在这一档都折成两行（中文第二行只有「05」，英文从「04」起），
-   仍都在圆钮簇左边（640 / 1280 宽实测）。
-   用整排右内边距而不是窄屏那种浮动占位：flex 的行距 0.4rem，第二行（30 + 6.4px 起）还在圆钮的 40px 高度里，
-   只让第一行不够 */
 @media (min-width: 640px) {
   .zoneTabs {
+    padding-top: 0;
+    padding-left: 88px;
     padding-right: 140px;
-  }
-}
-
-/* 窄屏：右上角三颗圆钮（配色、光效、中/英）会压住第一行页签的右端。
-   用一个右浮动的占位只把第一行的右端让出来，之后的行照常铺满——整排右内边距的话，
-   375px 下页签会多折一行。flex 里没有浮动，所以窄屏这一排改用行内块。
-   占位宽 140px：三颗钮 3 × 40 + 两道缝 2 × 8 = 136，再留 4px。
-   占位只高一行页签（30px）：再高就会把第二行的行框也挤短。行距取 0.75rem：
-   页签实测高 29.2px，原先的 0.65rem（10.4px）让第二行从 39.6px 起，压上圆钮（高 40px）底边 0.4px
-   （P10 加第五个页签时 375 宽实测）；0.75rem 让第二行从 41.2px 起，落在圆钮底边之下 */
-@media (max-width: 639px) {
-  .zoneTabs {
-    display: block;
-    margin-bottom: 0;
-  }
-
-  .zoneTabs::before {
-    float: right;
-    width: 140px;
-    height: 30px;
-    content: '';
-  }
-
-  .zoneTabs > * {
-    display: inline-block;
-    margin: 0 0.4rem 0.75rem 0;
-    vertical-align: middle;
   }
 }
 
