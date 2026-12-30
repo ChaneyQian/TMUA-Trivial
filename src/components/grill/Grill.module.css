@@ -2,6 +2,7 @@
    这里只补壳子与空态。动效只走 transform / opacity。 */
 
 .panel {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   padding: 1.25rem 1.4rem 1.5rem;
@@ -10,6 +11,23 @@
   background: var(--surface);
   box-shadow: 0 2px 12px rgb(0 0 0 / 6%);
   font-family: var(--font-ui);
+}
+
+.panel::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 11px 11px 0 0;
+  background: linear-gradient(
+    90deg,
+    var(--panel-tint, #f2762e),
+    var(--panel-tint2, #ffb54d) 50%,
+    var(--panel-tint, #f2762e)
+  );
+  content: '';
+  pointer-events: none;
 }
 
 .title {

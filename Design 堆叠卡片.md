@@ -1951,3 +1951,21 @@ Mock「Answers are marked when the exam ends. The countdown keeps running while 
   - 保留锁定态 `03 9.0 Trivial` 卡片/页签入口，新增 `StageView = 'diagnostic'`：选区大厅 `.progressRow` 进度条旁并列 `7.5+ Diagnostic ›` 胶囊钮，各选区顶部 `.zoneTabs` 末位增加 `Diagnostic` 页签，并修复复烤区「去看 Diagnostic」在已解锁态下的直达路径；
   - 介绍页新增双语「题目来源」说明卡；未解锁用户仍严格走 2 次正式卷（卷一 / 卷二）解锁闸；已解锁用户可通过 `startDiagnosticPool` 从 121 题补充池优先抽尚未进入 Grill 的 10 题限时加练，交卷走 `bindGrill` 绑定进复烤区且不改写正式 `diag75.attempts`。
 - **交叉审查与实屏验证**：经 `codex-bridge` 独立只读审查回修 4 项必改与建议项——`[phase, stageView]` 返回面板焦点恢复以保 `Escape` 可用、异步拉题切换页面时的令牌取消、跨标签页开考/交卷单调对账、浅色主题 `.progressBtn:hover` / `.zoneTabOn` / `.zoneTabNo` WCAG AA 对比度修复、恢复 `SMT-Ch\d+-Q\d+` 严格断言并撤回无关简答题构建日志改动；全仓 `npm run build`、`npm test`（511 / 511）与无头 Chrome 全路径实屏核验全绿。
+
+## 33. 一张书桌，五重数学世界：A+B 背景几何与实体收藏卡工艺升级〔已交付 · 2026-12-30〕
+
+- **五区活体数学背景与物理桌光（`src/components/ambient/zoneFields.ts` + `AmbientBackdrop.tsx` + `Ambient.module.css`）**：
+  - 将原单一笛卡尔方格底图升级为**五区专属数学矢量坐标系**（每区独立 `.field` 合成层、`opacity 900ms` 交叉淡变，`.field` 局部解析 `--tint` 杜绝淡出串色，与 `.lensField` 同为 `100vw×100vh` 钉左上角对齐消除滚动条错位，`vector-effect: non-scaling-stroke` 直挂 `path`/`circle`）：
+    - `01 Classic`：正弦切线包络 + 圆规构造弧 + 量角器刻度；
+    - `02 Grill`：围绕炉心的 8 道等温轮廓场 + 向上热流线；
+    - `03 9.0 Trivial`：同心极坐标星盘 + 24 根极角射线 + 两条中心对称黄金对数螺线；
+    - `04 Board`：牛津编目卡双栏边距 + 横向目录线 + 右侧主/副标尺，并压低通用方格底纹；
+    - `05 Sealed`：参数内摆线 12/8 瓣钞票级防伪玑镂玫瑰（Guilloché）+ 上下交织余弦花边带，并压低通用方格底纹。
+  - 光标聚光 `.lens` 新增同步反向平移的 `.lensField`，鼠标划过即 60fps 零重绘照亮该区数学曲线；新增按本地时刻分档（`daylightSlot`：`morning` / `day` / `dusk` / `night`）的物理日光光带、深色顶灯锥光、零 `filter:` 的几何棉纸纤维微纹，以及进入 7.5+ Diagnostic 介绍页（含独立入口与锁定 9.0 两条路径）时主动收暗彩雾的 `data-diag-intro="true"` 考场收光。
+- **3D 分层视差封面、9.0 全息衍射箔金与五区实体卡工艺（`src/components/deck/craftGeometry.ts` + `CardCraft.tsx` + `CardCraft.module.css` + `CardDeck.tsx` + `Deck.module.css`）**：
+  - 遵循 Codex 对齐后的「减法衬托」原则：绝不重画封面原图已有的曲线/钥匙孔/放大镜，封面内仅保留克制的 3D 中/前景外围构造线与轨道（零 `112%` 越界缩放，零 `<div>`/文本入 `.coverBox`，严守 `.vecFg { fill: none }`）；
+  - 箔金蒙版（`maskUnits="userSpaceOnUse"`）与前景矢量共面渲染于 `.parallaxFg` 内，倾斜时光谱永远贴合线条零错位：连续彩虹全息衍射光谱专属于已解锁的 `03 9.0 Trivial`（围绕原图钥匙孔 `(187, 103)` 的断弧星盘），锁定态覆以晶体霜纹与锁孔微光；`05 Sealed` 的防伪玑镂玫瑰圈固定锚定于 CSS 封蜡 `(238, 125)` 并叠真实信封三角折盖暗影；
+  - 卡片外壳补齐 600gsm 彩边切面与顶缘倒角（`.tilt::after`）、46% 封面接缝工艺线（`.seam`）、下半区物理纸纹/炉纹/编目横线/安全双框（`.faceCraft`，`.body` 设 `position: relative` 无 `z-index` 保层序且不建层叠上下文）、`04 Board` 顶缘档案卡舌、12 组三主题×四区 WCAG AA（4.84:1–9.14:1）区色主按钮、以及展开时左右侧牌轻退的 `.deckLeaving` 空间承接；
+  - 卡面下半区接入五区真实数据微件 `CardSpecimen`（Classic 比例尺进度、Grill 5 档锻炉温度计、Trivial 单行诊断次数/解锁完成度、Board 编目卡条、Sealed 档案铭牌），缺数据或 `sealed.phase === null` 时不臆造状态、非前牌加 `aria-hidden`，320px 极窄屏自动降档让位完整 CTA 与焦点环。
+- **卡到桌面的空间连续性（`ExamApp.tsx` + `Exam.module.css` + `Grill.module.css` + `Diagnostic.module.css`）**：将 `SealedGate` 顶边 3px 区色细线语言统一扩展至 `SetupPanel`、`GrillPanel` 与 `DiagnosticIntro`，由 `.panelLayer` 下发 `--panel-tint` / `--panel-tint2`。
+- **交叉对齐与验证**：经 `codex-bridge` 独立只读评审对齐并全部闭环修复；新增 `tests/deck-craft.test.mjs`，全仓 `npm run build`、`npm test`（515 / 515）、无头 Chrome 42 项五区/三主题/倾斜/320px&375px 双语零溢出校验 + 8 项 Diagnostic 端到端 + 25 项迷你工牌回归全绿。

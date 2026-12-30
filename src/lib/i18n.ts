@@ -55,6 +55,25 @@ const zh = {
     passwordAria: (no: string, title: string) => `${no} ${title}，输入密码`,
   },
 
+  specimen: {
+    classicProgress: (done: number, total: number) => `已练 ${done} / ${total}`,
+    grillStandby: '炉火待命',
+    grillWarm: '余温待烤',
+    grillTempered: '正在淬火',
+    grillHot: '高热待复烤',
+    grillCount: (n: number) => `${n} 题待烤`,
+    trivialDiagReady: (left: number) => `7.5+ 诊断 · 剩 ${left} 次`,
+    trivialDiagDone: '7.5+ 诊断已用尽',
+    trivialUnlocked: (done: number, total: number) => `已解锁 · 已刷 ${done} / ${total}`,
+    boardCallNo: '编目 04 · 分类索引',
+    boardDesc: '按专题与年份只读浏览',
+    sealedTag: '档案 05 · 限时密卷',
+    sealedOpen: '开放中 · 凭密启封',
+    sealedUnlocked: (done: number, total: number) => `已启封 · 已刷 ${done} / ${total}`,
+    sealedBefore: '即将启封',
+    sealedEnded: '2024–2025 封存档案',
+  },
+
   cardBadge: {
     questions: (n: number) => `${n} 题`,
     expanded: (n: number) => `🔥 ${n} 题`,
@@ -423,6 +442,25 @@ const en: Strings = {
     diagnosticAria: (no: string, title: string) => `${no} ${title}, view the 7.5+ Diagnostic`,
     diagnosticEntry: '7.5+ Diagnostic ›',
     passwordAria: (no: string, title: string) => `${no} ${title}, enter the password`,
+  },
+
+  specimen: {
+    classicProgress: (done: number, total: number) => `Solved ${done} / ${total}`,
+    grillStandby: 'Cooled · Clear',
+    grillWarm: 'Warm queue',
+    grillTempered: 'Tempered',
+    grillHot: 'High heat',
+    grillCount: (n: number) => `${n} queued`,
+    trivialDiagReady: (left: number) => `7.5+ Diag · ${left} left`,
+    trivialDiagDone: '7.5+ Diag used',
+    trivialUnlocked: (done: number, total: number) => `Unlocked · ${done} / ${total}`,
+    boardCallNo: 'CAT. 04 · INDEX',
+    boardDesc: 'Read-only by topic & year',
+    sealedTag: 'FILE 05 · SEALED',
+    sealedOpen: 'Open · Key required',
+    sealedUnlocked: (done: number, total: number) => `Unsealed · ${done} / ${total}`,
+    sealedBefore: 'Opens soon',
+    sealedEnded: '2024–2025 Archive',
   },
 
   cardBadge: {

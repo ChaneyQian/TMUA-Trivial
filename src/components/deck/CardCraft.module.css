@@ -1,0 +1,458 @@
+/* 卡面物理工艺与实时微件样式（A+B 视觉特色升级，经 Codex 交叉对齐收口）。
+   纪律：
+   - 全部动效只走 transform / opacity（零 filter、零 backdrop-filter、零 will-change）；
+   - 不使用 mix-blend-mode（仅 Deck.module.css 的 .glare 使用）；
+   - .vecFg 严守 fill: none，绝不让开放路径被意外填成实心块；
+   - 每一条动效声明都在文件末的 prefers-reduced-motion 与 [data-fx='off'] 下被等高或更高特异性压住。 */
+
+/* ---- 1. 封面 3D 分层视差 + 共面箔金衍射 ---- */
+
+.coverCraft {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 1:1 匹配 .coverBox（零 112% 越界缩放，确保 9.0 钥匙孔环与密卷封蜡玑镂圈严丝合缝） */
+.parallaxMid,
+.parallaxFg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.parallaxMid {
+  opacity: 0.38;
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 260ms ease;
+}
+
+.parallaxFg {
+  opacity: 0.62;
+  transition:
+    transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 260ms ease;
+}
+
+.foilGroup {
+  opacity: 0.2;
+  transition: opacity 280ms ease;
+}
+
+.coverCraft[data-zone='trivial'] .foilGroup {
+  opacity: 0.34;
+}
+
+.coverCraft[data-zone='trivial'][data-locked='true'] .foilGroup {
+  opacity: 0.16;
+}
+
+.coverCraft[data-zone='sealed'] .foilGroup {
+  opacity: 0.28;
+}
+
+.foilSheet {
+  transform-box: view-box;
+  transform: translate(0, 0);
+  transition: transform 400ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* 前牌跟手倾斜：克制的物理纵深（中景约 ±3–4px，前景约 ±6–8px）；
+   05 密卷的封蜡玑镂圈带 data-anchor-fg，锁在封蜡印原地不动，只扫古金高光 */
+:global([data-front='true'][data-tilting]) .parallaxMid {
+  opacity: 0.56;
+  transform: translate(
+    calc((var(--glare-x, 50%) - 50%) * -0.024),
+    calc((var(--glare-y, 50%) - 50%) * -0.024)
+  );
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 220ms ease;
+}
+
+:global([data-front='true'][data-tilting]) .coverCraft:not([data-anchor-fg='true']) .parallaxFg {
+  opacity: 0.86;
+  transform: translate(
+    calc((var(--glare-x, 50%) - 50%) * -0.048),
+    calc((var(--glare-y, 50%) - 50%) * -0.048)
+  );
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 220ms ease;
+}
+
+:global([data-front='true'][data-tilting]) .foilGroup {
+  opacity: 0.58;
+}
+
+:global([data-front='true'][data-tilting]) .coverCraft[data-zone='trivial'] .foilGroup {
+  opacity: 0.74;
+}
+
+:global([data-front='true'][data-tilting]) .coverCraft[data-zone='trivial'][data-locked='true'] .foilGroup {
+  opacity: 0.44;
+}
+
+:global([data-front='true'][data-tilting]) .coverCraft[data-zone='sealed'] .foilGroup {
+  opacity: 0.68;
+}
+
+:global([data-front='true'][data-tilting]) .foilSheet {
+  transform: translate(
+    calc((var(--glare-x, 50%) - 50%) * -0.36),
+    calc((var(--glare-y, 50%) - 50%) * -0.36)
+  );
+  transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* 五区矢量描边调色：.vecMid / .vecFg 严守 fill: none，只有 .vecNodes circle 填实心 */
+.vecMid {
+  fill: none;
+  stroke: rgb(255 255 255 / 42%);
+  stroke-width: 1;
+}
+
+.vecFg {
+  fill: none;
+  stroke: rgb(255 255 255 / 64%);
+  stroke-width: 1.2;
+}
+
+.vecNodes path {
+  fill: none;
+  stroke: rgb(255 255 255 / 72%);
+  stroke-width: 1;
+}
+
+.vecNodes circle {
+  fill: rgb(255 255 255 / 82%);
+  stroke: none;
+}
+
+.coverCraft[data-zone='classic'] .vecMid {
+  stroke: rgb(32 62 158 / 34%);
+}
+
+.coverCraft[data-zone='classic'] .vecFg,
+.coverCraft[data-zone='classic'] .vecNodes path {
+  stroke: rgb(28 56 150 / 52%);
+}
+
+.coverCraft[data-zone='classic'] .vecNodes circle {
+  fill: rgb(28 56 150 / 60%);
+}
+
+.coverCraft[data-zone='grill'] .vecMid {
+  stroke: rgb(255 186 92 / 48%);
+}
+
+.coverCraft[data-zone='grill'] .vecFg,
+.coverCraft[data-zone='grill'] .vecNodes path {
+  stroke: rgb(255 220 156 / 76%);
+}
+
+.coverCraft[data-zone='grill'] .vecNodes circle {
+  fill: rgb(255 234 186 / 86%);
+}
+
+.coverCraft[data-zone='trivial'] .vecMid {
+  stroke: rgb(118 232 238 / 34%);
+}
+
+.coverCraft[data-zone='trivial'] .vecFg,
+.coverCraft[data-zone='trivial'] .vecNodes path {
+  stroke: rgb(170 250 248 / 72%);
+}
+
+.coverCraft[data-zone='trivial'] .vecNodes circle {
+  fill: rgb(232 255 254 / 88%);
+}
+
+.coverCraft[data-zone='board'] .vecMid {
+  stroke: rgb(42 84 56 / 32%);
+}
+
+.coverCraft[data-zone='board'] .vecFg,
+.coverCraft[data-zone='board'] .vecNodes path {
+  stroke: rgb(34 74 48 / 52%);
+}
+
+.coverCraft[data-zone='board'] .vecNodes circle {
+  fill: rgb(34 74 48 / 60%);
+}
+
+.coverCraft[data-zone='sealed'] .vecMid {
+  stroke: rgb(246 218 144 / 40%);
+}
+
+.coverCraft[data-zone='sealed'] .vecFg,
+.coverCraft[data-zone='sealed'] .vecNodes path {
+  stroke: rgb(252 228 164 / 70%);
+}
+
+.coverCraft[data-zone='sealed'] .vecNodes circle {
+  fill: rgb(255 238 188 / 82%);
+}
+
+/* 05 密卷：实体牛皮纸信封三角折盖暗影 */
+.envelopeFlap {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(255 232 184 / 11%) 0%,
+    rgb(18 2 7 / 26%) 51%,
+    transparent 52%
+  );
+  clip-path: polygon(0 0, 100% 0, 50% 51%);
+}
+
+/* 03 9.0 锁定态：半透明晶体封印膜 + 锁孔透出的微青内光（对准 55% 46% 钥匙孔） */
+.crystalFrost {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 55% 46%, rgb(0 218 212 / 24%) 0%, transparent 30%),
+    linear-gradient(
+      132deg,
+      rgb(220 246 255 / 16%) 0%,
+      rgb(16 28 62 / 14%) 46%,
+      rgb(198 238 255 / 14%) 100%
+    );
+}
+
+/* ---- 2. 卡面下半区专属活体微件 ---- */
+
+.specimen {
+  margin-top: 0.34rem;
+  padding: 0.4rem 0.54rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-alt) 82%, var(--surface));
+  font-family: var(--font-ui);
+}
+
+.specHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.specMono {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.specStat {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600;
+}
+
+/* 01 Classic：制图比例尺（TMUA / MAT / SMC / ECAA 按真实题量等比分段，flex-basis: 0） */
+.specimenClassic {
+  border-color: color-mix(in srgb, var(--tint, #4a6cf7) 26%, var(--border));
+}
+
+.rulerTrack {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-top: 0.3rem;
+}
+
+.rulerSeg {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 10px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--border) 74%, transparent);
+}
+
+.rulerFill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tint, #4a6cf7);
+}
+
+/* 02 Grill：五段锻炉温度计 */
+.specimenGrill {
+  border-color: color-mix(in srgb, var(--tint, #f2762e) 30%, var(--border));
+}
+
+.heatBars {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-top: 0.32rem;
+}
+
+.heatCell {
+  height: 6px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--border) 78%, transparent);
+}
+
+.heatCellOn[data-step='1'] {
+  background: #c77b30;
+}
+
+.heatCellOn[data-step='2'] {
+  background: #da6b24;
+}
+
+.heatCellOn[data-step='3'] {
+  background: #ea611d;
+}
+
+.heatCellOn[data-step='4'] {
+  background: #f2762e;
+}
+
+.heatCellOn[data-step='5'] {
+  background: #ff9f38;
+}
+
+/* 03 9.0 Trivial：单行诊断遥测 / 解锁完成度，不与 52px 充电条抢高度、不横向溢出 */
+.specimenTrivial {
+  margin-top: 0.18rem;
+  padding: 0.24rem 0.48rem;
+  border-color: color-mix(in srgb, #00a8ad 32%, var(--border));
+}
+
+.keySingle {
+  display: flex;
+  align-items: center;
+  gap: 0.34rem;
+  min-width: 0;
+}
+
+.keyDot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #00a8ad;
+}
+
+/* 04 Board：牛津图书馆横线索引目录卡 */
+.specimenBoard {
+  position: relative;
+  border-color: color-mix(in srgb, #5a8a6a 32%, var(--border));
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 18px,
+      color-mix(in srgb, #5a8a6a 12%, transparent) 18px 19px
+    ),
+    var(--surface);
+}
+
+.boardRuleTop {
+  height: 3px;
+  margin: -0.14rem -0.54rem 0.26rem;
+  border-top: 1px solid color-mix(in srgb, #b85648 56%, var(--border));
+  border-bottom: 1px solid color-mix(in srgb, #5a8a6a 46%, var(--border));
+}
+
+.boardLine {
+  margin-top: 0.14rem;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+/* 05 Sealed：双线安全档案铭牌 */
+.specimenSealed {
+  border-color: color-mix(in srgb, #8a1c35 34%, var(--border));
+  box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 3px color-mix(in srgb, #c9a24a 36%, transparent);
+}
+
+.sealedStatus {
+  margin-top: 0.14rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* 窄屏（≤ 399px，覆盖 320px / 375px 手机）：收紧微件内边距，已解锁 9.0 让位给 52px 充电条与完整 CTA 按钮 */
+@media (max-width: 399px) {
+  .specimen {
+    margin-top: 0.2rem;
+    padding: 0.26rem 0.42rem;
+  }
+
+  .specMono,
+  .specStat,
+  .sealedStatus {
+    font-size: 0.61rem;
+  }
+
+  .rulerTrack,
+  .heatBars {
+    margin-top: 0.22rem;
+  }
+
+  .specimenTrivialCompact {
+    display: none;
+  }
+}
+
+/* 极窄屏（≤ 340px，320px 手机）：卡身正文区仅约 167px，带快速开始 / 充电条的三张卡让位给完整按钮与焦点环 */
+@media (max-width: 340px) {
+  .specimenTrivial,
+  .specimenClassic,
+  .specimenSealed {
+    display: none;
+  }
+}
+
+/* 光效关：视差与箔金停在静帧，不吃倾斜补间 */
+:global(:root[data-fx='off']) .parallaxMid,
+:global(:root[data-fx='off']) .parallaxFg,
+:global(:root[data-fx='off']) .foilGroup,
+:global(:root[data-fx='off']) .foilSheet,
+:global(:root[data-fx='off'] [data-front='true'][data-tilting]) .parallaxMid,
+:global(:root[data-fx='off'] [data-front='true'][data-tilting]) .coverCraft:not([data-anchor-fg='true']) .parallaxFg,
+:global(:root[data-fx='off'] [data-front='true'][data-tilting]) .foilGroup,
+:global(:root[data-fx='off'] [data-front='true'][data-tilting]) .foilSheet {
+  transition: none;
+  transform: none;
+}
+
+:global(:root[data-fx='off']) .foilGroup {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parallaxMid,
+  .parallaxFg,
+  .foilGroup,
+  .foilSheet,
+  :global([data-front='true'][data-tilting]) .parallaxMid,
+  :global([data-front='true'][data-tilting]) .coverCraft:not([data-anchor-fg='true']) .parallaxFg,
+  :global([data-front='true'][data-tilting]) .foilGroup,
+  :global([data-front='true'][data-tilting]) .foilSheet {
+    transition: none;
+    transform: none;
+  }
+}

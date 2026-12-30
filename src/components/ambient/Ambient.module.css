@@ -1,5 +1,5 @@
 /* 设置页环境光。只在 setup / loading 相挂载，考试与 Diagnostic 一律没有。
-   三层：区色光晕 → 坐标纸网格 → 光标聚光。
+   四层：区色光晕 → 物理桌光与纸纹 → 坐标纸网格 + 五区数学矢量场 → 光标聚光（同步照亮网格与本区矢量）。
    动效只走 transform / opacity（合成器层）；不用 filter: blur，不用 backdrop-filter。
    页面原有的 body / .wrap 背景色照旧在最底下兜底，这一层本身不铺底色。 */
 
@@ -17,6 +17,13 @@
   --lit-minor: color-mix(in srgb, var(--tint) 16%, transparent);
   --lit-major: color-mix(in srgb, var(--tint) 30%, transparent);
   --lit-fill: color-mix(in srgb, var(--tint) 7%, transparent);
+  /* 聚光窗内照亮的当前区矢量线 */
+  --field-lit-primary: color-mix(in srgb, var(--tint) 54%, transparent);
+  --field-lit-secondary: color-mix(in srgb, var(--tint) 26%, transparent);
+  --desk-angle: -30deg;
+  --desk-ray: rgb(255 255 255 / 26%);
+  --desk-shade: rgb(30 42 78 / 3.5%);
+  --grain-opacity: 0.32;
 
   /* z-index 0 + 挂在 .stage 之前：按树序画在全部内容之下、.wrap 的底色之上 */
   position: fixed;
@@ -35,6 +42,21 @@
   }
 }
 
+.backdrop[data-daylight='morning'] {
+  --desk-angle: -20deg;
+  --desk-ray: rgb(238 247 255 / 32%);
+}
+
+.backdrop[data-daylight='dusk'] {
+  --desk-angle: -42deg;
+  --desk-ray: rgb(255 241 218 / 34%);
+}
+
+.backdrop[data-daylight='night'] {
+  --desk-angle: -12deg;
+  --desk-ray: rgb(235 242 255 / 16%);
+}
+
 :global([data-theme='dark']) .backdrop {
   --spot-a: 0.46;
   --spot-b: 0.4;
@@ -45,6 +67,9 @@
   --lit-minor: color-mix(in srgb, color-mix(in srgb, var(--tint) 70%, white) 22%, transparent);
   --lit-major: color-mix(in srgb, color-mix(in srgb, var(--tint) 70%, white) 38%, transparent);
   --lit-fill: color-mix(in srgb, var(--tint) 12%, transparent);
+  --field-lit-primary: color-mix(in srgb, color-mix(in srgb, var(--tint) 78%, white) 66%, transparent);
+  --field-lit-secondary: color-mix(in srgb, color-mix(in srgb, var(--tint) 72%, white) 32%, transparent);
+  --grain-opacity: 0.2;
 }
 
 /* 护眼主题：只留很弱的一点暖光；网格用墨色，聚光换成琥珀暖光，不再是一块更深的墨 */
@@ -57,6 +82,20 @@
   --lit-minor: rgb(176 112 40 / 14%);
   --lit-major: rgb(176 112 40 / 24%);
   --lit-fill: rgb(214 150 70 / 8%);
+  --field-lit-primary: rgb(166 102 34 / 42%);
+  --field-lit-secondary: rgb(166 102 34 / 20%);
+  --desk-ray: rgb(255 248 232 / 34%);
+  --desk-shade: rgb(92 64 32 / 5.5%);
+  --grain-opacity: 0.48;
+}
+
+/* Diagnostic 介绍页（无论从独立入口还是锁定的 9.0 进入）：收暗彩色光斑，保留冷静网格与顶光 */
+:global([data-diag-intro='true']) .glowOn {
+  opacity: 0.36;
+}
+
+:global([data-diag-intro='true']) .fieldOn {
+  opacity: 0.44;
 }
 
 /* ---- a) 区色光晕 ---- */
@@ -164,7 +203,52 @@
   to { transform: translate3d(4%, -5%, 0) scale(1.05); }
 }
 
-/* ---- b) 坐标纸网格 ---- */
+/* ---- a2) 物理书桌光照与棉纸细纹 ---- */
+
+.deskLight {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(
+      var(--desk-angle),
+      transparent 12%,
+      var(--desk-ray) 26%,
+      transparent 39%,
+      var(--desk-ray) 52%,
+      transparent 68%
+    ),
+    radial-gradient(ellipse 84% 78% at 50% 40%, transparent 48%, var(--desk-shade) 100%);
+}
+
+:global([data-theme='dark']) .deskLight {
+  background-image:
+    radial-gradient(
+      ellipse 64% 58% at 50% 24%,
+      rgb(225 232 255 / 7%) 0%,
+      rgb(170 185 255 / 3%) 36%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 88% 82% at 50% 45%,
+      transparent 44%,
+      rgb(5 7 16 / 46%) 100%
+    );
+}
+
+/* 零 filter 的几何棉纸纤维微纹：极轻量重复 SVG 贴图 */
+.paperGrain {
+  position: absolute;
+  inset: 0;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='%235a4b38' fill-opacity='0.055'%3E%3Ccircle cx='11' cy='17' r='0.8'/%3E%3Ccircle cx='39' cy='9' r='0.7'/%3E%3Ccircle cx='71' cy='23' r='0.8'/%3E%3Ccircle cx='85' cy='47' r='0.7'/%3E%3Ccircle cx='23' cy='53' r='0.8'/%3E%3Ccircle cx='57' cy='61' r='0.7'/%3E%3Ccircle cx='13' cy='81' r='0.7'/%3E%3Ccircle cx='67' cy='87' r='0.8'/%3E%3Ccircle cx='43' cy='37' r='0.6'/%3E%3Ccircle cx='91' cy='77' r='0.6'/%3E%3C/g%3E%3Cg stroke='%235a4b38' stroke-opacity='0.045' stroke-width='0.6'%3E%3Cpath d='M4 28 L16 24 M52 14 L64 17 M76 58 L89 54 M28 74 L41 78'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+}
+
+:global([data-theme='dark']) .paperGrain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='%23d8e0ff' fill-opacity='0.05'%3E%3Ccircle cx='11' cy='17' r='0.7'/%3E%3Ccircle cx='39' cy='9' r='0.6'/%3E%3Ccircle cx='71' cy='23' r='0.7'/%3E%3Ccircle cx='85' cy='47' r='0.6'/%3E%3Ccircle cx='23' cy='53' r='0.7'/%3E%3Ccircle cx='57' cy='61' r='0.6'/%3E%3Ccircle cx='13' cy='81' r='0.6'/%3E%3Ccircle cx='67' cy='87' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* ---- b) 坐标纸网格 + 五区数学矢量场 ---- */
 
 /* 30px 一格、每 5 格（150px）一条稍深的主线。主线与细线同一个原点，
    150 是 30 的整数倍，主线正好压在细线上。原点钉在左上角而不是居中：
@@ -184,7 +268,7 @@
   background-position: -1px -1px;
 }
 
-/* 像摊在桌上的方格纸：中间实、四周渐隐 */
+/* 像摊在桌上的方格纸：中间实、四周渐隐；编目与密卷区压低通用方格，让专属目录线与玑镂花纹唱主角 */
 .grid {
   --line-minor: var(--grid-minor);
   --line-major: var(--grid-major);
@@ -196,14 +280,90 @@
     rgb(0 0 0 / 55%) 58%,
     transparent 92%
   );
+  transition: opacity 700ms ease;
+}
+
+.backdrop[data-zone='board'] .grid,
+.backdrop[data-zone='sealed'] .grid {
+  opacity: 0.34;
+}
+
+/* 五区数学矢量底图：与 .glow 同一套每区一层 opacity 交叉淡变。
+   矢量颜色在每层 .field 自己上按本层 --tint 解析（避免淡出时被外层新 --tint 瞬时改色）；
+   宽高与 .lensField 一致采用 100vw×100vh 且钉左上角，彻底消除滚动条带来的微像素错位 */
+.field {
+  --field-primary: color-mix(in srgb, var(--tint) 15%, rgb(38 48 92 / 10%));
+  --field-secondary: color-mix(in srgb, var(--tint) 7%, rgb(38 48 92 / 5%));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  opacity: 0;
+  visibility: hidden;
+  mask-image: radial-gradient(
+    ellipse 86% 82% at 50% 46%,
+    #000 32%,
+    rgb(0 0 0 / 60%) 68%,
+    transparent 98%
+  );
+  transition:
+    opacity 900ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s linear 900ms;
+}
+
+:global([data-theme='dark']) .field {
+  --field-primary: color-mix(in srgb, color-mix(in srgb, var(--tint) 72%, white) 21%, transparent);
+  --field-secondary: color-mix(in srgb, color-mix(in srgb, var(--tint) 60%, white) 9%, transparent);
+}
+
+:global([data-theme='sepia']) .field {
+  --field-primary: color-mix(in srgb, color-mix(in srgb, var(--tint) 32%, #7c562c) 16%, transparent);
+  --field-secondary: color-mix(in srgb, color-mix(in srgb, var(--tint) 24%, #7c562c) 8%, transparent);
+}
+
+.fieldOn {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 900ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s;
+}
+
+.fieldSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fieldSvg path,
+.fieldSvg circle {
+  vector-effect: non-scaling-stroke;
+}
+
+.fieldPrimary {
+  fill: none;
+  stroke: var(--field-primary);
+  stroke-width: 1.25;
+}
+
+.fieldSecondary {
+  fill: none;
+  stroke: var(--field-secondary);
+  stroke-width: 0.85;
+}
+
+.fieldMarks {
+  fill: var(--field-primary);
+  stroke: var(--field-primary);
+  stroke-width: 1;
 }
 
 /* ---- c) 光标聚光 ---- */
 
 /* 透镜：一个 2r 见方的窗，radial mask 画成圆形光圈，transform 跟到指针处；
-   里层是一整屏同款网格（换成区色线），反向平移抵消透镜的位移，线就钉在原地不动。
-   两层都只改 transform，mask 相对透镜是静止的——跟手全程不触发重绘。
-   透镜自己的底色（--lit-fill）被同一个 mask 修成一团软光，垫在亮起的线下面 */
+   里层是一整屏同款网格（换成区色线）与同视口尺寸的本区数学矢量，反向平移抵消透镜的位移，
+   线与曲线就钉在原地不动、随着鼠标滑过逐像素被照亮。跟手全程不触发重绘。 */
 .lens {
   --r: 190px;
   --mx: -1000px;
@@ -243,6 +403,31 @@
   height: 100vh;
   transform: translate3d(calc(var(--r) - var(--mx)), calc(var(--r) - var(--my)), 0);
   will-change: transform;
+}
+
+.lensField {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  transform: translate3d(calc(var(--r) - var(--mx)), calc(var(--r) - var(--my)), 0);
+  will-change: transform;
+}
+
+.lensField .fieldPrimary {
+  stroke: var(--field-lit-primary);
+  stroke-width: 1.4;
+}
+
+.lensField .fieldSecondary {
+  stroke: var(--field-lit-secondary);
+  stroke-width: 0.95;
+}
+
+.lensField .fieldMarks {
+  fill: var(--field-lit-primary);
+  stroke: var(--field-lit-primary);
 }
 
 /* 只有能悬停的精确指针才有聚光；组件那边同一条媒体查询不成立就不挂监听 */
@@ -302,6 +487,9 @@
 
   .glow,
   .glowOn,
+  .grid,
+  .field,
+  .fieldOn,
   .lens {
     transition: none;
   }

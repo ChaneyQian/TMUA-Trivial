@@ -55,6 +55,17 @@
   pointer-events: none;
 }
 
+/* 展开前牌进入配置桌时，左右侧牌顺势向桌边退让一线，强化「前牌摊开成桌面」的空间连续感 */
+.deckLeaving .slotLeft {
+  transform: translate3d(calc(0px - var(--slot-x) - 18px), var(--slot-y), 0)
+    scale(var(--slot-scale)) rotate(calc(0deg - var(--slot-rot)));
+}
+
+.deckLeaving .slotRight {
+  transform: translate3d(calc(var(--slot-x) + 18px), var(--slot-y), 0)
+    scale(var(--slot-scale)) rotate(var(--slot-rot));
+}
+
 /* 中屏：侧牌露出约 0.35W，转角收到 4°、略下沉。
    --side-read：侧位标题的最大宽度（侧牌自身坐标，缩放前）。标题那一行上，侧牌露在前牌之外的
    宽度 = 0.5 − (0.5 − slot-x) / (s·cosθ) − v·tanθ（单位 W；v 是这行字离卡心的纵向距离，
@@ -265,6 +276,95 @@
   display: none;
 }
 
+/* 600gsm 实体彩边切面与顶缘高光倒角：静态零补间，脱离扁平 DOM 纸片感 */
+.tilt::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 44%),
+    inset 0 -1px 0 color-mix(in srgb, var(--tint) 24%, transparent),
+    0 3px 0 -1px color-mix(in srgb, var(--tint) 42%, var(--border));
+  content: '';
+  pointer-events: none;
+}
+
+:global([data-theme='dark']) .tilt::after {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    inset 0 -1px 0 color-mix(in srgb, var(--tint) 36%, transparent),
+    0 3px 0 -1px color-mix(in srgb, var(--tint) 52%, var(--border));
+}
+
+:global([data-theme='sepia']) .tilt::after {
+  box-shadow:
+    inset 0 1px 0 rgb(255 252 242 / 60%),
+    inset 0 -1px 0 color-mix(in srgb, var(--tint) 20%, #8b5e2f),
+    0 3px 0 -1px color-mix(in srgb, var(--tint) 26%, var(--border));
+}
+
+/* 五区专属主按钮色板（三套主题全部经 WCAG AA ≥ 4.8:1 校验） */
+.card[data-zone='classic'] {
+  --zone-btn-bg: #3b5ce8;
+  --zone-btn-fg: #ffffff;
+}
+
+.card[data-zone='grill'] {
+  --zone-btn-bg: #c44a12;
+  --zone-btn-fg: #ffffff;
+}
+
+.card[data-zone='trivial'] {
+  --zone-btn-bg: #00757a;
+  --zone-btn-fg: #ffffff;
+}
+
+.card[data-zone='sealed'] {
+  --zone-btn-bg: #8a1c35;
+  --zone-btn-fg: #ffffff;
+}
+
+:global([data-theme='dark']) .card[data-zone='classic'] {
+  --zone-btn-bg: #6d87ff;
+  --zone-btn-fg: #0d1126;
+}
+
+:global([data-theme='dark']) .card[data-zone='grill'] {
+  --zone-btn-bg: #f07a36;
+  --zone-btn-fg: #1c0c04;
+}
+
+:global([data-theme='dark']) .card[data-zone='trivial'] {
+  --zone-btn-bg: #28c7c2;
+  --zone-btn-fg: #061a1e;
+}
+
+:global([data-theme='dark']) .card[data-zone='sealed'] {
+  --zone-btn-bg: #c93b5b;
+  --zone-btn-fg: #ffffff;
+}
+
+:global([data-theme='sepia']) .card[data-zone='classic'] {
+  --zone-btn-bg: #3d549e;
+  --zone-btn-fg: #faf4e4;
+}
+
+:global([data-theme='sepia']) .card[data-zone='grill'] {
+  --zone-btn-bg: #a84418;
+  --zone-btn-fg: #faf4e4;
+}
+
+:global([data-theme='sepia']) .card[data-zone='trivial'] {
+  --zone-btn-bg: #156d6e;
+  --zone-btn-fg: #faf4e4;
+}
+
+:global([data-theme='sepia']) .card[data-zone='sealed'] {
+  --zone-btn-bg: #802033;
+  --zone-btn-fg: #faf4e4;
+}
+
 /* 后牌降亮用一层遮罩的 opacity，而不是 filter：filter 强制离屏合成，移动端掉帧 */
 .card::after {
   position: absolute;
@@ -287,6 +387,141 @@
   border: 1px solid var(--border);
   border-radius: inherit;
   background: var(--surface);
+}
+
+/* 04 标化题库：档案袋顶缘卡舌标识线，与普通圆角卡区分开 */
+.card[data-zone='board'] .face::before {
+  position: absolute;
+  top: 0;
+  left: 0.7rem;
+  z-index: 2;
+  width: 34%;
+  height: 4px;
+  border-radius: 0 0 4px 4px;
+  background: color-mix(in srgb, #5a8a6a 82%, var(--surface));
+  content: '';
+  pointer-events: none;
+}
+
+/* ---- 五区下半部物理底纹（画在 .body 之前、零 z-index，不建层叠上下文、不伤文字对比度） ---- */
+.faceCraft {
+  position: absolute;
+  top: calc(var(--cover-frac) * 100%);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.card[data-zone='classic'] .faceCraft {
+  background-image:
+    linear-gradient(90deg, transparent 14px, color-mix(in srgb, var(--tint) 16%, transparent) 14px 15px, transparent 15px),
+    linear-gradient(color-mix(in srgb, var(--tint) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--tint) 6%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 18px 18px, 18px 18px;
+}
+
+.card[data-zone='grill'] .faceCraft {
+  background:
+    radial-gradient(ellipse 92% 52% at 50% 108%, color-mix(in srgb, var(--tint) 15%, transparent), transparent 72%),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--text) 2.5%, transparent) 0 1px,
+      transparent 1px 6px
+    );
+}
+
+.card[data-zone='trivial'] .faceCraft {
+  background:
+    radial-gradient(circle at 92% 94%, color-mix(in srgb, var(--tint) 12%, transparent), transparent 56%),
+    radial-gradient(circle at 8% 12%, color-mix(in srgb, #4054c4 10%, transparent), transparent 52%);
+  box-shadow: inset 0 0 0 6px transparent, inset 0 0 0 7px color-mix(in srgb, var(--tint) 14%, transparent);
+}
+
+.card[data-zone='board'] .faceCraft {
+  background-image:
+    linear-gradient(90deg, transparent 20px, color-mix(in srgb, #b85648 16%, transparent) 20px 21px, transparent 21px),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 23px,
+      color-mix(in srgb, #5a8a6a 10%, transparent) 23px 24px
+    );
+}
+
+.card[data-zone='sealed'] .faceCraft {
+  box-shadow:
+    inset 0 0 0 7px transparent,
+    inset 0 0 0 8px color-mix(in srgb, #8a1c35 16%, transparent),
+    inset 0 0 0 10px transparent,
+    inset 0 0 0 11px color-mix(in srgb, #c9a24a 18%, transparent);
+}
+
+/* ---- 46% 封面分界工艺线（绝对定位在接缝上，不挤动 .body 顶部坐标） ---- */
+.seam {
+  position: absolute;
+  top: calc(var(--cover-frac) * 100%);
+  right: 0;
+  left: 0;
+  height: 5px;
+  pointer-events: none;
+}
+
+.card[data-zone='classic'] .seam {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--tint) 58%, transparent) 0 1px,
+      transparent 1px 40px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--tint) 30%, transparent) 0 1px,
+      transparent 1px 8px
+    );
+  background-size: 100% 5px, 100% 3px;
+  background-repeat: no-repeat;
+  border-top: 1px solid color-mix(in srgb, var(--tint) 28%, var(--border));
+}
+
+.card[data-zone='grill'] .seam {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 2%,
+    color-mix(in srgb, #f2762e 78%, transparent) 26%,
+    #ffb54d 50%,
+    color-mix(in srgb, #f2762e 78%, transparent) 74%,
+    transparent 98%
+  );
+}
+
+.card[data-zone='trivial'] .seam {
+  height: 3px;
+  border-top: 1px solid color-mix(in srgb, #00c8c2 55%, transparent);
+  background: linear-gradient(
+    90deg,
+    transparent 12%,
+    color-mix(in srgb, #00c8c2 44%, transparent) 46%,
+    #d6ffff 50%,
+    color-mix(in srgb, #00c8c2 44%, transparent) 54%,
+    transparent 88%
+  );
+}
+
+.card[data-zone='board'] .seam {
+  height: 4px;
+  border-top: 1px solid color-mix(in srgb, #b85648 56%, var(--border));
+  border-bottom: 1px solid color-mix(in srgb, #5a8a6a 44%, var(--border));
+}
+
+.card[data-zone='sealed'] .seam {
+  height: 3px;
+  border-top: 1px solid color-mix(in srgb, #c9a24a 70%, transparent);
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, #c9a24a 45%, transparent) 0 6px,
+    transparent 6px 10px
+  );
 }
 
 /* ---- 跟手高光 ----
@@ -682,6 +917,7 @@
 }
 
 .body {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -819,8 +1055,8 @@
   padding: 0.48rem 0.6rem;
   border: 0;
   border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
+  background: var(--zone-btn-bg, var(--accent));
+  color: var(--zone-btn-fg, #fff);
   font-family: var(--font-ui);
   font-size: 0.84rem;
   font-weight: 600;
@@ -842,6 +1078,60 @@
 .quickBtn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* 窄屏（≤ 399px，320px / 375px 手机）：收紧标题、副文与快速开始间距，优先保证完整 CTA 与焦点环绝不被裁切 */
+@media (max-width: 399px) {
+  .title {
+    font-size: 1.02rem;
+    line-height: 1.25;
+  }
+
+  .sub {
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .quick {
+    gap: 0.2rem;
+    margin-top: 0.25rem;
+  }
+
+  .quickSummary {
+    font-size: 0.68rem;
+  }
+
+  .quickBtn {
+    padding: 0.4rem 0.55rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 340px) {
+  .viewport .charge > * {
+    height: 38px;
+    padding: 4px 10px 5px;
+  }
+
+  .viewport .charge > * > span:first-child {
+    margin-bottom: 3px;
+    font-size: 0.78rem;
+  }
+
+  .quick {
+    gap: 0.14rem;
+    margin-top: 0.12rem;
+  }
+
+  .quickSummaryWrap {
+    font-size: 0.63rem;
+    line-height: 1.25;
+  }
+
+  .quickBtn {
+    padding: 0.32rem 0.5rem;
+    font-size: 0.76rem;
+  }
 }
 
 /* 整卡命中层：卡片本体是 div（内含 role=progressbar，不能塞进 button），
@@ -965,7 +1255,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--front-tint, var(--accent));
   opacity: 0.26;
   transition: opacity var(--turn-ms) cubic-bezier(0.2, 0.7, 0.2, 1);
 }

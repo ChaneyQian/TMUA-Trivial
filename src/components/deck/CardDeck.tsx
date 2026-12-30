@@ -13,6 +13,7 @@ import BusySpinner from '@/components/setup/BusySpinner';
 import { playIntro } from '@/lib/intro';
 import { useLang } from '@/lib/LangContext';
 import examStyles from '../exam/Exam.module.css';
+import { CardSpecimen, CoverParallax, type DeckSpecimens } from './CardCraft';
 import styles from './Deck.module.css';
 import { SNAP_MS, dragOffset, lockAxis, shouldTurn, type Axis } from './swipe';
 import { TURN_MS, acceptsActivation, activationSource, type ActivationSource } from './turnGuard';
@@ -89,6 +90,8 @@ interface Props {
     onOpen: () => void;
   };
   diagnostic?: { label: string; onOpen: () => void };
+  /** 五区卡面下半区的实时微件数据（经典比例尺 / 复烤炉温 / 9.0 双轨 / 密卷档案态） */
+  specimens?: DeckSpecimens;
   /** 前牌上的快速开始：不进面板，直接用当前配置起考 */
   quickStart: {
     label: string;
@@ -116,6 +119,7 @@ export default function CardDeck({
   hint,
   progress,
   diagnostic,
+  specimens,
   quickStart,
 }: Props) {
   const { t } = useLang();
@@ -334,6 +338,7 @@ export default function CardDeck({
         {
           '--turn-ms': `${TURN_MS}ms`,
           '--snap-ms': `${SNAP_MS}ms`,
+          '--front-tint': frontZone.tint,
         } as CSSProperties
       }
     >
@@ -371,6 +376,8 @@ export default function CardDeck({
                 key={zone.id}
                 ref={isFront ? tiltRef : undefined}
                 className={`${styles.card} ${slot}`}
+                data-zone={zone.id}
+                data-front={isFront ? 'true' : undefined}
                 // 区色：前牌那圈彩色投影取它。投影本身不补间，只过渡一层伪元素的 opacity
                 style={{ '--tint': zone.tint } as CSSProperties}
               >
@@ -391,9 +398,12 @@ export default function CardDeck({
                         loading={isFront ? 'eager' : 'lazy'}
                         decoding="async"
                       />
+                      <CoverParallax zone={zone.id} locked={locked[zone.id]} />
                       {/* 跟手高光：只照封面图。.coverBox 里只放图和光，不放字 */}
                       <span className={styles.glare} aria-hidden="true" />
                     </div>
+                    <span className={styles.faceCraft} aria-hidden="true" />
+                    <span className={styles.seam} aria-hidden="true" />
                     {/* 编号与徽章落在封面上，但挂在 .face 上：.coverBox 是高光的混合隔离组，
                         放进去的字会随组先栅格、再随倾斜重采样而发虚（见 Deck.module.css） */}
                     <span className={styles.no} aria-hidden="true">
@@ -426,6 +436,12 @@ export default function CardDeck({
                     <div className={styles.body}>
                       <div className={styles.title}>{t.zone.title[zone.id]}</div>
                       <div className={styles.sub}>{subs?.[zone.id] || t.zone.sub[zone.id]}</div>
+                      <CardSpecimen
+                        zone={zone.id}
+                        specimens={specimens}
+                        locked={locked[zone.id]}
+                        isFront={isFront}
+                      />
                       <span className={styles.spacer} />
 
                       {zone.unlockPath === 'progress' && (

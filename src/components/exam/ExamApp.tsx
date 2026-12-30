@@ -3,13 +3,14 @@
 // design.md §2.6 Test 模式:CBT 模拟(照 TMUA 官方机考模板)
 // 练习=点选项后 Enter 批改;Mock=倒计时交卷统一批改
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import AmbientBackdrop from '@/components/ambient/AmbientBackdrop';
 import IdBadge from '@/components/badge/IdBadge';
 import FxToggle from '@/components/FxToggle';
 import LangToggle from '@/components/LangToggle';
 import ThemeToggle from '@/components/ThemeToggle';
 import CardDeck from '@/components/deck/CardDeck';
+import type { DeckSpecimens } from '@/components/deck/CardCraft';
 import { ZONES, zoneById, type ZoneId } from '@/components/deck/zones';
 import ProgressPanel from '@/components/progress/ProgressPanel';
 import DiagnosticIntro from '@/components/diagnostic/DiagnosticIntro';
@@ -711,6 +712,71 @@ export default function ExamApp() {
   );
   const grillMissedCount = grillMissedQids.length;
 
+  // 五张功能卡下半区的实时微件数据：各区只读自己的独立池（不随 frontZone / logicFilter / activeIndex 波动）
+  const deckSpecimens = useMemo<DeckSpecimens>(() => {
+    const classicEntries = index ? indexForLibraryMode(index, 'classic') : [];
+    const classicOrder = ['TMUA', 'MAT', 'SMC', 'ECAA'] as const;
+    const bankMap = new Map<string, { done: number; total: number }>(
+      classicOrder.map((id) => [id, { done: 0, total: 0 }]),
+    );
+    let classicDone = 0;
+    for (const entry of classicEntries) {
+      const done = (records.q[entry.qid]?.a ?? 0) > 0;
+      if (done) classicDone += 1;
+      const bucket = bankMap.get(entry.db);
+      if (bucket) {
+        bucket.total += 1;
+        if (done) bucket.done += 1;
+      }
+    }
+    const hiddenEntries = index ? indexForLibraryMode(index, 'hidden') : [];
+    let hiddenDone = 0;
+    for (const entry of hiddenEntries) {
+      if ((records.q[entry.qid]?.a ?? 0) > 0) hiddenDone += 1;
+    }
+    const sealedEntries = index ? indexForLibraryMode(index, 'sealed') : [];
+    let sealedDone = 0;
+    for (const entry of sealedEntries) {
+      if ((records.q[entry.qid]?.a ?? 0) > 0) sealedDone += 1;
+    }
+    return {
+      classic: {
+        done: classicDone,
+        total: classicEntries.length,
+        banks: classicOrder.map((id) => {
+          const stat = bankMap.get(id)!;
+          return { id, done: stat.done, total: stat.total };
+        }),
+      },
+      grill: {
+        bound: grillCount(records),
+        missed: grillMissedCount,
+        total: grillBadgeCount(records, grillMissedQids),
+      },
+      trivial: {
+        done: hiddenDone,
+        total: expandedCount,
+        diagPassed: Boolean(records.diag75?.passed),
+        diagLeft: attemptsLeft(records.diag75),
+      },
+      sealed: {
+        phase: sealedPhaseNow,
+        unlocked: sealedUnlocked,
+        done: sealedDone,
+        total: sealedCount,
+      },
+    };
+  }, [
+    index,
+    records,
+    grillMissedCount,
+    grillMissedQids,
+    expandedCount,
+    sealedPhaseNow,
+    sealedUnlocked,
+    sealedCount,
+  ]);
+
   const downloadWorkbook = async (data: Records) => {
     const blob = await exportRecordsWorkbook(data);
     const date = new Date().toISOString().slice(0, 10);
@@ -1373,8 +1439,19 @@ export default function ExamApp() {
 
   // ================= 设置页 =================
   if (phase === 'setup' || phase === 'loading') {
+    const isDiagIntro =
+      stageView === 'diagnostic' ||
+      (stageView === 'zone' && frontZone === 'trivial' && !hiddenUnlocked);
+    const activeZoneDef = zoneById(frontZone);
+    const panelTintStyle = {
+      '--panel-tint': isDiagIntro ? 'var(--accent)' : activeZoneDef.tint,
+      '--panel-tint2': isDiagIntro
+        ? 'color-mix(in srgb, var(--accent) 46%, var(--border))'
+        : activeZoneDef.tint2,
+    } as CSSProperties;
+
     return (
-      <div className={styles.wrap}>
+      <div className={styles.wrap} data-diag-intro={isDiagIntro ? 'true' : undefined}>
         {/* 环境光只属于设置页：挂在这个分支里，考试 / Diagnostic / 成绩页的
             返回体里一律没有。必须排在 .stage 之前——它是 z-index 0 的 fixed 层，
             靠树序画在全部内容之下。光效关着时整个不渲染 */}
@@ -1497,6 +1574,7 @@ export default function ExamApp() {
                 onStart: () => void start(),
               }}
               diagnostic={{ label: t.deck.diagnosticEntry, onOpen: openDiagnostic }}
+              specimens={deckSpecimens}
               progress={{
                 label:
                   practiceStats.seen > 0
@@ -1531,7 +1609,7 @@ export default function ExamApp() {
           )}
 
           {(stageView === 'zone' || stageView === 'diagnostic') && (
-        <div className={styles.panelLayer} ref={panelRef} tabIndex={-1}>
+        <div className={styles.panelLayer} ref={panelRef} tabIndex={-1} style={panelTintStyle}>
           <div className={styles.zoneTabs}>
             <button type="button" className={styles.zoneBack} onClick={backToDeck}>
               {t.setup.back}

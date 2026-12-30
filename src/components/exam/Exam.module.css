@@ -1430,10 +1430,27 @@
 }
 
 /* 宽度与外距已由 .stage 承担；.setupCard 的原规则一条没动，
-   这里只把它嵌进 stage 后该收的边收掉 */
+   这里只把它嵌进 stage 后该收的边收掉，并在顶边落一条 3px 区色细线承接卡面色彩 */
 .panelLayer .setupCard {
   width: 100%;
   margin: 0;
+}
+
+.panelLayer .setupCard::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 11px 11px 0 0;
+  background: linear-gradient(
+    90deg,
+    var(--panel-tint, var(--accent)),
+    var(--panel-tint2, var(--accent)) 50%,
+    var(--panel-tint, var(--accent))
+  );
+  content: '';
+  pointer-events: none;
 }
 
 @keyframes panelIn {
