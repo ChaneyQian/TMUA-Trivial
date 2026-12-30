@@ -88,6 +88,7 @@ interface Props {
     label: string;
     onOpen: () => void;
   };
+  diagnostic?: { label: string; onOpen: () => void };
   /** 前牌上的快速开始：不进面板，直接用当前配置起考 */
   quickStart: {
     label: string;
@@ -114,6 +115,7 @@ export default function CardDeck({
   autoFocus,
   hint,
   progress,
+  diagnostic,
   quickStart,
 }: Props) {
   const { t } = useLang();
@@ -567,6 +569,11 @@ export default function CardDeck({
         <button type="button" className={styles.progressBtn} onClick={progress.onOpen}>
           {progress.label}
         </button>
+        {diagnostic && (
+          <button type="button" className={styles.progressBtn} onClick={diagnostic.onOpen}>
+            {diagnostic.label}
+          </button>
+        )}
       </div>
 
       <div className={styles.hintRow}>

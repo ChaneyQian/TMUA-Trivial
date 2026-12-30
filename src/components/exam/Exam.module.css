@@ -1512,12 +1512,13 @@
 .zoneTabOn {
   border-color: var(--accent);
   background: var(--accent-light);
-  color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .zoneTabNo {
   margin-right: 0.3rem;
-  opacity: 0.65;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 

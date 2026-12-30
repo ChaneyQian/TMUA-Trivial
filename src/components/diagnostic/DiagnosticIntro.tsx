@@ -1,7 +1,6 @@
 'use client';
 
-// 9.0 锁定态展开后看到的介绍页：7.5+ Diagnostic 的规则与入口，
-// 下面并列着既有的 365 充电条——两条解锁路摆在一起。
+// 7.5+ Diagnostic 的规则与入口。解锁前显示 365 充电条，解锁后提供题池加练。
 //
 // 规则是大白话短句、双语；题数、分钟、通过线、机会次数全从 lib/diagnostic 的常量取，
 // 规则改了文案自己跟上。能不能开考只认 diagnosticStatus——和 ExamApp 开考那道闸
@@ -32,6 +31,8 @@ interface Props {
   legacyAttempts: number;
   busy: boolean;
   onStart: () => void;
+  unlocked?: boolean;
+  onStartPool?: () => void;
   charge: {
     progress: number;
     value: number;
@@ -45,10 +46,13 @@ export default function DiagnosticIntro({
   legacyAttempts,
   busy,
   onStart,
+  unlocked = false,
+  onStartPool,
   charge,
 }: Props) {
   const { t } = useLang();
   const status = diagnosticStatus(papers, diag);
+  const poolCount = papers?.pool?.length ?? 0;
   // 这是第几次机会：卷二准备中时同样要说清楚「你还有第 2 次」
   const nth = DIAGNOSTIC_MAX_ATTEMPTS - attemptsLeft(diag) + 1;
 
@@ -65,7 +69,9 @@ export default function DiagnosticIntro({
   return (
     <div className={styles.intro}>
       <h2 className={styles.introTitle}>{t.diagnostic.title}</h2>
-      <p className={styles.lead}>{t.diagnostic.lead(DIAGNOSTIC_PAPER_SIZE)}</p>
+      <p className={styles.lead}>
+        {unlocked ? t.diagnostic.unlockedNote : t.diagnostic.lead(DIAGNOSTIC_PAPER_SIZE)}
+      </p>
       {/* 考过旧 GMAT 诊断、还没碰过新考试的人：先把「之前那几次不算」说破，
           免得他看着「两次机会用完」的旧印象不敢点开始 */}
       {showLegacyNote(legacyAttempts, diag) && (
@@ -80,6 +86,11 @@ export default function DiagnosticIntro({
           </li>
         ))}
       </ul>
+
+      <div className={styles.scopeBox}>
+        <h3>{t.diagnostic.scopeTitle}</h3>
+        <p>{t.diagnostic.scopeBody(poolCount)}</p>
+      </div>
 
       {status.kind === 'ready' || status.kind === 'unavailable' ? (
         <>
@@ -106,40 +117,57 @@ export default function DiagnosticIntro({
         /* 机会用完：不再给入口，但要把另一条路指清楚 */
         <div className={styles.exhausted}>
           <p className={styles.exhaustedTitle}>{t.diagnostic.exhausted}</p>
-          <p className={styles.exhaustedHint}>{t.diagnostic.exhaustedHint}</p>
+          {!unlocked && <p className={styles.exhaustedHint}>{t.diagnostic.exhaustedHint}</p>}
         </div>
       ) : (
-        /* 已通过：通过即解锁，正常走不到这一页，兜底别再给开始按钮 */
+        /* 已通过：不再提供正式考试 */
         <div className={styles.exhausted}>
           <p className={styles.exhaustedTitle}>{t.diagnostic.passedNote}</p>
         </div>
       )}
 
-      {/* 另一条路照常摆着：诊断没过也不影响练满 365 题解锁 */}
-      <div className={styles.altRoute}>
-        <p className={styles.altText}>{t.diagnostic.orPractice}</p>
-        <div className={styles.charge}>
-          <div className={examStyles.libraryCharge}>
-            <span className={examStyles.libraryChargeLabel}>
-              <span className={examStyles.chargeLight} aria-hidden="true" />
-              {t.deck.chargeLabel(charge.value, charge.max)}
-            </span>
-            <span
-              className={examStyles.libraryChargeTrack}
-              role="progressbar"
-              aria-label={t.deck.chargeAria}
-              aria-valuemin={0}
-              aria-valuemax={charge.max}
-              aria-valuenow={Math.min(charge.value, charge.max)}
-            >
+      {unlocked && onStartPool && (
+        <div className={styles.poolBox}>
+          <p>
+            {poolCount >= DIAGNOSTIC_PAPER_SIZE ? t.diagnostic.poolHint(poolCount) : t.diagnostic.unavailable}
+          </p>
+          <button
+            type="button"
+            className={styles.startBtn}
+            onClick={onStartPool}
+            disabled={busy || poolCount < DIAGNOSTIC_PAPER_SIZE}
+          >
+            {busy ? t.diagnostic.starting : t.diagnostic.startPool(DIAGNOSTIC_PAPER_SIZE)}
+          </button>
+        </div>
+      )}
+
+      {!unlocked && (
+        <div className={styles.altRoute}>
+          <p className={styles.altText}>{t.diagnostic.orPractice}</p>
+          <div className={styles.charge}>
+            <div className={examStyles.libraryCharge}>
+              <span className={examStyles.libraryChargeLabel}>
+                <span className={examStyles.chargeLight} aria-hidden="true" />
+                {t.deck.chargeLabel(charge.value, charge.max)}
+              </span>
               <span
-                className={examStyles.libraryChargeFill}
-                style={{ width: `${charge.progress * 100}%` }}
-              />
-            </span>
+                className={examStyles.libraryChargeTrack}
+                role="progressbar"
+                aria-label={t.deck.chargeAria}
+                aria-valuemin={0}
+                aria-valuemax={charge.max}
+                aria-valuenow={Math.min(charge.value, charge.max)}
+              >
+                <span
+                  className={examStyles.libraryChargeFill}
+                  style={{ width: `${charge.progress * 100}%` }}
+                />
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

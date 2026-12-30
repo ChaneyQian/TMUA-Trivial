@@ -7,14 +7,16 @@
 //   public\exam\index.json   [{ qid, db }]，用于统计题数和随机抽题
 //   public\exam\q\<qid>.json 单题全文（题面/选项/答案/解析）
 //   public\exam\img\<name>   题面引用的图片
-//   public\exam\diag.json    7.5+ Diagnostic 的两卷（组卷规则在 scripts\diag75-papers.mjs）
+//   public\exam\diag.json    7.5+ Diagnostic 的两卷及加练题池（见 scripts\diag75-papers.mjs）
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { DIAG75_COMPENDIUM_SPEC } from './diag75-compendium.mjs';
 import {
   DIAG75_PAPER_SIZE,
   diagnosticPapersJson,
+  diagnosticPoolQids,
   paper1FromEnv,
   paper1Problems,
   reservedQids,
@@ -857,7 +859,7 @@ function main() {
       if (hasTopicTags(data)) indexEntry.tagged = true;
       // 诊断集：只给 Diagnostic 用，不参与 classic / 9.0 随机抽题池
       if (isDiagnosticQuestion(db)) indexEntry.diag = true;
-      // 7.5+ 卷二的候选只认 DIAG75：GMAT 下线后一道都不许再进卷，
+      // 7.5+ 的 SMT 候选只认 DIAG75：GMAT 下线后一道都不许再进卷，
       // 就算它哪天恰好冒出一个叫 SMT- 的 id
       if (db === DIAG75_DB) diag75Pool.push({ qid, id: String(data.id || '') });
       index.push(indexEntry);
@@ -926,32 +928,40 @@ function main() {
   if (diag75Paper1) {
     diag75Problems = paper1Problems(diag75Paper1, indexByQid);
     if (diag75Problems.length === 0) {
-      const p2 = selectPaper2(diag75Pool, new Set(diag75Paper1));
-      const reserved = reservedQids([diag75Paper1, p2], indexByQid);
+      const compendiumCandidates = DIAG75_COMPENDIUM_SPEC.filter((item) => indexByQid.has(item.qid));
+      const p2 = selectPaper2(diag75Pool, new Set(diag75Paper1), DIAG75_PAPER_SIZE, compendiumCandidates);
+      const pool = diagnosticPoolQids(diag75Pool, compendiumCandidates, new Set(diag75Paper1));
+      const reserved = reservedQids([diag75Paper1], indexByQid);
       // 经典区的考题移出练习抽题池。只打标记不删条目：它们的作答记录照常计入 365，
       // 复烤区也照常取得到题（诊断考过之后要能看答案解析）
       for (const qid of reserved) indexByQid.get(qid).reserved = true;
-      diag75Papers = { p1: diag75Paper1, p2, reserved };
+      diag75Papers = { p1: diag75Paper1, p2, pool, reserved };
     }
   }
 
   index.sort((a, b) => b.qid - a.qid);
   fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
 
-  // 卷定义单独落一个小文件，index 形状保持冻结；前端只在 9.0 还锁着时才取。
+  // 卷定义和加练题池单独落一个小文件，index 形状保持冻结。
   // v2 起是 7.5+ 的卷结构，前端的形状闸认 v 与 exam 两个字段，旧的 v1 一律拒收
   if (diag75Papers) {
     fs.writeFileSync(
       path.join(OUT, 'diag.json'),
-      JSON.stringify(diagnosticPapersJson(diag75Papers.p1, diag75Papers.p2)),
+      JSON.stringify(diagnosticPapersJson(diag75Papers.p1, diag75Papers.p2, diag75Papers.pool)),
     );
-    const smtCount = diag75Pool.filter((item) => item.id.startsWith('SMT-')).length;
+    const smtCount = diag75Pool.filter((item) => item.id.startsWith('SMT-') && !diag75Paper1.includes(item.qid)).length;
+    const composition = smtCount < DIAG75_PAPER_SIZE
+      ? `已复核 SMT ${smtCount} 道 + Add Prac Compendium ${DIAG75_PAPER_SIZE - smtCount} 道`
+      : `已复核 SMT ${smtCount} 道里按章节轮转取`;
     console.log(
       `[build-data] 7.5+ Diagnostic：卷一 ${diag75Papers.p1.length} 道；` +
         (diag75Papers.p2
-          ? `卷二 ${diag75Papers.p2.length} 道（已复核 SMT ${smtCount} 道里按章节轮转取）`
+          ? `卷二 ${diag75Papers.p2.length} 道（${composition}）`
           : `卷二暂不出卷（已复核 SMT 只有 ${smtCount} 道，不足 ${DIAG75_PAPER_SIZE} 道）`),
     );
+    if (diag75Papers.pool.length > 0) {
+      console.log(`[build-data]   补充题池：${diag75Papers.pool.length} 道`);
+    }
     console.log(
       `[build-data]   经典区考题移出练习池（reserved）：${diag75Papers.reserved.join(', ') || '无'}`,
     );

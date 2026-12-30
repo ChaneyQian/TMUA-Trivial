@@ -30,6 +30,7 @@ import {
   paperIndexForAttempt,
   parseDiagnosticPapers,
   passMark,
+  pickDiagnosticPoolQids,
   remainingSeconds,
   runnerKeyAction,
   showLegacyNote,
@@ -37,6 +38,7 @@ import {
 } from '../src/lib/diagnostic.ts';
 import { DICT } from '../src/lib/i18n.ts';
 import {
+  bindGrill,
   clearRecords,
   createEmptyRecords,
   grillCount,
@@ -46,6 +48,7 @@ import {
   HIDDEN_UNLOCK_COUNT,
 } from '../src/lib/records.ts';
 import { readExamIndex, readExamJson, readExamQuestion } from './helpers/exam-data.mjs';
+import { code, fnBody, namedFn } from './helpers/source.mjs';
 
 /**
  * 结构断言要看的是真正渲染的东西，不是注释。
@@ -86,7 +89,7 @@ const P2_PENDING = {
 
 test('the diagnostic ships fixed 7.5+ papers, not a random draw', () => {
   // v2 起是 7.5+ 的卷结构（scripts\diag75-papers.mjs 组卷）：两次机会各一卷，
-  // 卷一固定 10 道，卷二凑不满 10 道已复核 SMT 时是 null（准备中）
+  // 卷一固定 10 道，卷二从 SMT 与 Compendium 组卷。
   const diag = readExamJson('diag.json', (d) => d?.v === 2 && Array.isArray(d.papers));
   // 真实产物必须过得了前端的形状闸
   assert.deepEqual(parseDiagnosticPapers(diag), diag);
@@ -94,11 +97,9 @@ test('the diagnostic ships fixed 7.5+ papers, not a random draw', () => {
   assert.equal(diag.papers.length, DIAGNOSTIC_MAX_ATTEMPTS, 'one fixed paper per attempt');
   const [p1, p2] = diag.papers.map((paper) => paper.qids);
   assert.equal(p1.length, DIAGNOSTIC_PAPER_SIZE, 'paper 1 is the ten fixed questions');
-  assert.ok(p2 === null || p2.length === DIAGNOSTIC_PAPER_SIZE, 'paper 2 is either ready in full or not at all');
-  // 两卷互不重题
-  if (p2) {
-    assert.equal(p2.filter((qid) => p1.includes(qid)).length, 0, 'the two papers must not share a question');
-  }
+  assert.equal(p2.length, DIAGNOSTIC_PAPER_SIZE);
+  assert.ok(p2.every((qid) => diag.pool.includes(qid)));
+  assert.ok(diag.pool.every((qid) => !p1.includes(qid)));
 
   // GMAT 两卷制下线：它的题一道都不在卷里（从前两套 80 题全是它）
   const index = readExamIndex();
@@ -135,7 +136,7 @@ test('a malformed diag.json is rejected instead of crashing the intro card', asy
     globalThis.fetch = realFetch;
   });
 
-  for (const good of [PAPERS, P2_PENDING]) {
+  for (const good of [PAPERS, P2_PENDING, { ...PAPERS, pool: [21, 22, 23, 31] }]) {
     globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => good });
     assert.deepEqual(await fetchDiagnosticPapers(), good);
   }
@@ -152,6 +153,8 @@ test('a malformed diag.json is rejected instead of crashing the intro card', asy
     { v: 2, exam: '7.5+', papers: [PAPERS.papers[0]] },
     { v: 2, exam: '7.5+', papers: [{ id: 'p1', qids: [11, 'x'] }, { id: 'p2', qids: null }] },
     { v: 2, exam: '7.5+', papers: [{ id: 'p1', qids: [11, -3] }, { id: 'p2', qids: null }] },
+    { v: 2, exam: '7.5+', papers: [{ id: 'p1', qids: [11, 11] }, { id: 'p2', qids: null }] },
+    { v: 2, exam: '7.5+', papers: [{ id: 'p1', qids: [11, 12] }, { id: 'p2', qids: [12, 21] }] },
     { v: 2, exam: '7.5+', papers: 'x' },
     { v: 2, exam: '7.5+' },
     null,
@@ -171,6 +174,33 @@ test('a malformed diag.json is rejected instead of crashing the intro card', asy
   const exam = codeOnly(fs.readFileSync(examPath, 'utf8'));
   assert.match(exam, /fetchDiagnosticPapers\(\)[\s\S]{0,200}\.catch\(\(\) => \{\}\)/);
   assert.match(exam, /papers=\{diagPapers\}/);
+});
+
+test('the optional pool must be a nonempty list of positive safe integers', () => {
+  const valid = { ...P2_PENDING, pool: [21, 22] };
+  assert.deepEqual(parseDiagnosticPapers(valid), valid);
+  assert.equal(diagnosticStatus(valid, { attempts: 1 }).kind, 'pending');
+  for (const pool of [[], 'x', {}, null, [0], [-1], [1.1], [1, '2'], [NaN], [Number.MAX_SAFE_INTEGER + 1], [31, 31], [11, 31]]) {
+    assert.throws(() => parseDiagnosticPapers({ ...PAPERS, pool }), { message: 'diag.json shape mismatch' });
+  }
+});
+
+test('pool runs shuffle unique unseen questions first and use repeats only to fill gaps', () => {
+  const pool = Object.freeze([1, 2, 3, 2, 4, 5, 6, 1]);
+  const seen = new Set([1, 3, 5, 99]);
+  // With j = 0 each Fisher–Yates pass moves the first element to the end.
+  const draw = (count) => pickDiagnosticPoolQids(pool, count, seen, () => 0);
+  assert.deepEqual(draw(2), [4, 6]);
+  assert.deepEqual(draw(3), [4, 6, 2]);
+  assert.deepEqual(draw(5), [4, 6, 2, 3, 5]);
+  assert.deepEqual(draw(5), draw(5));
+  assert.deepEqual(draw(10), [4, 6, 2, 3, 5, 1]);
+  assert.deepEqual(draw(0), []);
+  assert.deepEqual(pickDiagnosticPoolQids(pool, 5, seen, () => 0.999), [2, 4, 6, 1, 3]);
+  assert.deepEqual(pickDiagnosticPoolQids(pool, 3, new Set(pool), () => 0), [2, 3, 4]);
+  assert.deepEqual(pickDiagnosticPoolQids([]), []);
+  assert.equal(pickDiagnosticPoolQids(Array.from({ length: 12 }, (_, i) => i + 1)).length, DIAGNOSTIC_PAPER_SIZE);
+  assert.deepEqual(seen, new Set([1, 3, 5, 99]));
 });
 
 test('the countdown is driven by a deadline, never by counting ticks', () => {
@@ -483,6 +513,26 @@ test('submitting a diagnostic writes grill and diag75 only — never q or s', ()
   assert.equal(third.diag75.attempts, 3);
 });
 
+test('binding a pool run updates only Grill and preserves both diagnostic histories', () => {
+  const records = {
+    ...createEmptyRecords(),
+    grill: [9, 7, 9],
+    diag: { passed: true, attempts: 1, lastTs: 10 },
+    diag75: { passed: false, attempts: 2, lastTs: 20 },
+    q: { 9: { a: 2, w: 1, t: 9, c: 0 } },
+    s: [{ ts: 8, db: 'MAT', mode: 'practice', n: 1, right: 1, answered: 1, sec: 8 }],
+    future: { data: [1, 2] },
+  };
+  const before = structuredClone(records);
+  const next = bindGrill(records, [7, 11, 11, 3, -1, 0, 2.5, NaN, '4', Infinity]);
+  assert.deepEqual(records, before);
+  assert.deepEqual(next, { ...before, grill: [9, 7, 11, 3] });
+  for (const key of ['q', 's', 'diag', 'diag75', 'future']) assert.equal(next[key], records[key]);
+  assert.equal(diagnosticStatus(PAPERS, next.diag75).kind, 'exhausted');
+  const fresh = createEmptyRecords();
+  assert.deepEqual(bindGrill(fresh, [1, 1]), { ...fresh, grill: [1] });
+});
+
 test('clearing practice records never revokes the 9.0 unlock', () => {
   const withUnlock = {
     v: 1,
@@ -703,10 +753,81 @@ test('the locked 9.0 card opens the diagnostic intro, charge bar and all', () =>
   assert.match(exam, /document\.documentElement\.requestFullscreen\?\.\(\)/);
 });
 
+test('Deck, zone tabs and Grill lead to the same Diagnostic intro across unlock states', () => {
+  const exam = code(fs.readFileSync(examPath, 'utf8'));
+  const deck = code(fs.readFileSync('src/components/deck/CardDeck.tsx', 'utf8'));
+  const open = fnBody(namedFn(exam, 'openDiagnostic'));
+  assert.match(deck, /styles\.progressRow\}[^]*diagnostic && \(<button type="button" className=\{styles\.progressBtn\} onClick=\{diagnostic\.onOpen\}>\s*\{diagnostic\.label\}/);
+  assert.ok(exam.includes('diagnostic={{ label: t.deck.diagnosticEntry, onOpen: openDiagnostic }}'));
+  assert.match(open, /if \(stageView === 'deck'\) \{ leaveDeckFor\('diagnostic'\); return; \}/);
+  assert.ok(open.includes("setStageView('diagnostic')"));
+  assert.doesNotMatch(open, /hiddenUnlocked/);
+
+  assert.ok(exam.includes("(stageView === 'zone' || stageView === 'diagnostic') && ("));
+  const tabs = exam.slice(exam.indexOf('className={styles.zoneTabs}'), exam.indexOf('<DiagnosticIntro'));
+  assert.match(tabs, /ZONES\.map\(.+selectZoneFromTab\(zone\.id\).+onClick=\{openDiagnostic\}.+t\.diagnostic\.tabLabel/);
+  assert.ok(tabs.includes("stageView === 'diagnostic' ? styles.zoneTabOn"));
+  assert.ok(tabs.includes("aria-current={stageView === 'diagnostic' ? 'true' : undefined}"));
+  assert.ok(tabs.includes("stageView === 'zone' && zone.id === frontZone"));
+  assert.ok(tabs.includes("stageView === 'diagnostic' || frontZone === 'trivial' && !hiddenUnlocked"));
+  const select = fnBody(namedFn(exam, 'selectZoneFromTab'));
+  assert.ok(select.includes("blocked && stageView !== 'diagnostic'"));
+  assert.match(select, /setFrontZone\(id\); else chooseZone\(id\); setStageView\('zone'\)/);
+
+  assert.ok(exam.includes('onGoDiagnostic={goToDiagnostic}'));
+  const grill = fnBody(namedFn(exam, 'goToDiagnostic'));
+  assert.match(grill, /if \(!hiddenUnlocked\) \{ chooseZone\('trivial'\); setStageView\('zone'\); .*return; \} openDiagnostic\(\);/);
+  assert.ok(exam.includes("if (diagPapers || (hiddenUnlocked && stageView !== 'diagnostic')) return;"));
+  assert.ok(exam.includes('[hiddenUnlocked, stageView, diagPapers]'));
+});
+
+test('only unlocked users can start timed pool runs, which bind Grill without claiming an attempt', () => {
+  const exam = code(fs.readFileSync(examPath, 'utf8'));
+  const intro = code(fs.readFileSync(introPath, 'utf8'));
+  const result = code(fs.readFileSync(resultPath, 'utf8'));
+  assert.ok(exam.includes('unlocked={hiddenUnlocked} onStartPool={() => void startDiagnosticPool()}'));
+  assert.ok(intro.includes('!unlocked && (<div className={styles.altRoute}>'));
+  assert.ok(intro.includes('unlocked && onStartPool && (<div className={styles.poolBox}>'));
+  assert.ok(intro.includes('onClick={onStartPool} disabled={busy || poolCount < DIAGNOSTIC_PAPER_SIZE}'));
+  assert.ok(intro.includes('t.diagnostic.scopeBody(poolCount)'));
+  assert.ok(intro.includes('t.diagnostic.startPool(DIAGNOSTIC_PAPER_SIZE)'));
+  const start = fnBody(namedFn(exam, 'startDiagnosticPool'));
+  assert.ok(start.startsWith('if (!index || !hiddenUnlocked || !diagPapers?.pool || diagPapers.pool.length < DIAGNOSTIC_PAPER_SIZE) return;'));
+  assert.ok(start.includes('pickDiagnosticPoolQids(diagPapers.pool, DIAGNOSTIC_PAPER_SIZE, new Set(latest.grill ?? []))'));
+  assert.ok(fnBody(namedFn(exam, 'beginDiagnostic')).includes('document.documentElement.requestFullscreen?.()'));
+  assert.ok(start.includes('const token = beginDiagnostic(); try { const questions = await fetchQuestions(qids);'));
+  assert.ok(start.includes('if (diagLoadTokenRef.current !== token) return;'));
+  assert.ok(start.includes("setDiagQuestions(questions); setDiagNth(0); setPhase('diagnostic');"));
+  const formal = fnBody(namedFn(exam, 'startDiagnostic'));
+  assert.ok(formal.includes('mergeDiagnostic(records, loadRecords())'));
+  assert.ok(formal.includes('if (diagLoadTokenRef.current !== token) return;'));
+  const finish = fnBody(namedFn(exam, 'finishDiagnostic'));
+  assert.ok(finish.includes('diagNth === 0 ? bindGrill(records, qids) : recordDiagnostic(records, qids, passed)'));
+  assert.ok(finish.includes('const next = mergeDiagnostic(updated, loadRecords());'));
+  assert.ok(finish.includes('saveRecords(next); setRecords(next); setDiagPassed(passed); setDiagBound(qids.length);'));
+  assert.ok(exam.includes("if (phase === 'setup' && stageView !== 'deck') panelRef.current?.focus();"));
+  assert.ok(exam.includes('[phase, stageView]'));
+  assert.ok(exam.includes("setStageView(diagNth === 0 || hiddenUnlocked ? 'diagnostic' : 'zone')"));
+  assert.ok(exam.includes('poolRun={diagNth === 0}'));
+  assert.ok(result.includes("if (poolRun) return passed ? '本次 7.5+ 题池加练通过。' : '本次 7.5+ 题池加练未通过。'"));
+  const grill = fnBody(namedFn(exam, 'goToGrillFromResult'));
+  assert.ok(grill.includes("chooseZone('grill'); setStageView('zone')"));
+});
+
 test('the intro says every rule in plain words, in both languages', () => {
   for (const lang of ['zh', 'en']) {
     const d = DICT[lang].diagnostic;
     assert.equal(d.title, '7.5+ Diagnostic');
+    assert.equal(DICT[lang].deck.diagnosticEntry, '7.5+ Diagnostic ›');
+    assert.equal(d.tabLabel, 'Diagnostic');
+    assert.equal(d.paper(0), lang === 'zh' ? '题池加练' : 'Pool Run');
+    assert.equal(d.paper(1), 'Paper 1');
+    for (const term of ['10', '7.5+', 'SMT', 'Add Prac Compendium', '6', '123']) {
+      assert.ok(d.scopeBody(123).includes(term), term);
+    }
+    assert.match(d.scopeBody(121), lang === 'zh' ? /原练习区/ : /regular practice/);
+    assert.match(d.startPool(10), /10/);
+    assert.match(d.poolHint(121), /121.*Grill/);
     // 题数与机会次数不写死在文案里：导语与旧版提示都吃常量
     assert.match(d.lead(DIAGNOSTIC_PAPER_SIZE), /10/);
     assert.match(d.lead(12), /12/);

@@ -9,10 +9,10 @@
 //     也就是判不了分）就构建失败，并报出是哪一道
 //   - 卷二从已复核的 SMT 题（index 里 db 为 DIAG75 且 id 以 SMT- 开头）按章节分层、
 //     确定性地取 10 道：章节轮转，章内按 qid 升序；与卷一不重题。
-//     凑不满 10 道时卷二不出（null），前端显示「卷二准备中」
-//   - 两卷里落在经典区（非 hidden、非 diag）的题打 reserved：移出所有练习抽题路径，
-//     作答记录照常计入 365。9.0 Trivial 区的考题不动——还没解锁的人本来就见不到它们，
-//     而能考这场的恰恰只有还没解锁的人
+//     不足时按书中专题轮转补入 Compendium，合计仍不足时卷二不出（null）。
+//   - 只有卷一落在经典区的题打 reserved。补充题池中的真题保留在原练习区。
+
+import { DIAG75_COMPENDIUM_TOPICS } from './diag75-compendium.mjs';
 
 /** diag.json 的形状版本。v1 是 GMAT 两卷制（2026-09 下线），前端的形状闸一律拒收 */
 export const DIAG75_VERSION = 2;
@@ -98,21 +98,21 @@ export function smtChapter(id) {
   return m ? Number(m[1]) : null;
 }
 
-/**
- * 卷二：已复核的 SMT 题按章节分层、轮转取 size 道。
- *
- * 章节按章号升序；章内按 qid 升序；第一轮每章取第一道，第二轮每章取第二道……
- * 取满为止，出题顺序就是取题顺序（章节交替，前后几题不扎堆在同一章）。
- * 零随机：同一批候选，不管以什么顺序传进来，结果都一样。
- *
- * candidates 是 index 里 DIAG75 那批题的 { qid, id }；id 不以 SMT- 开头的
- * （野题等）不收；与卷一重复的先剔掉。凑不满 size 道返回 null——卷二不出，
- * 前端据此显示「卷二准备中」，而不是拿一套残卷去消耗一次机会。
- * 认不出章号的 SMT 题归进排在最后的一层，不静默丢掉
- */
-export function selectPaper2(candidates, exclude = new Set(), size = DIAG75_PAPER_SIZE) {
+/** 每轮按顺序从每个非空层取一道。 */
+function rotate(strata) {
+  const ordered = [];
+  for (let round = 0; strata.some((group) => round < group.length); round++) {
+    for (const group of strata) {
+      if (round < group.length) ordered.push(group[round]);
+    }
+  }
+  return ordered;
+}
+
+/** 卷二与解锁后加练共用候选顺序。SMT 先按章号轮转，章内按 qid 升序。 */
+export function diagnosticPoolQids(smtCandidates, extraCandidates = [], exclude = new Set()) {
   const byChapter = new Map();
-  for (const { qid, id } of candidates) {
+  for (const { qid, id } of smtCandidates) {
     if (!String(id || '').startsWith('SMT-') || exclude.has(qid)) continue;
     const chapter = smtChapter(id) ?? Number.POSITIVE_INFINITY;
     if (!byChapter.has(chapter)) byChapter.set(chapter, new Set());
@@ -121,25 +121,32 @@ export function selectPaper2(candidates, exclude = new Set(), size = DIAG75_PAPE
   const strata = [...byChapter.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([, qids]) => [...qids].sort((a, b) => a - b));
-  const total = strata.reduce((n, stratum) => n + stratum.length, 0);
-  if (total < size) return null;
+  const smt = new Set(rotate(strata));
 
-  const picked = [];
-  for (let round = 0; picked.length < size; round++) {
-    for (const stratum of strata) {
-      if (round < stratum.length) picked.push(stratum[round]);
-      if (picked.length === size) break;
-    }
+  // 先排除卷一和已收录的题，确保重复题不占轮转名额。未知专题统一排在最后。
+  const seen = new Set([...exclude, ...smt]);
+  const byTopic = new Map(DIAG75_COMPENDIUM_TOPICS.map((topic) => [topic, []]));
+  const other = [];
+  for (const { qid, topic } of extraCandidates) {
+    if (seen.has(qid)) continue;
+    seen.add(qid);
+    (byTopic.get(topic) ?? other).push(qid);
   }
-  return picked;
+  return [...smt, ...rotate([...byTopic.values(), other])];
+}
+
+/** 固定取候选序列的前 size 道，绝不发残卷。 */
+export function selectPaper2(candidates, exclude = new Set(), size = DIAG75_PAPER_SIZE, extraCandidates = []) {
+  const pool = diagnosticPoolQids(candidates, extraCandidates, exclude);
+  return pool.length < size ? null : pool.slice(0, size);
 }
 
 /**
- * 两卷里落在经典区的题：要移出练习抽题池的那几道（reserved）。
+ * 从指定试卷（目前仅卷一）中找出要移出练习抽题池的经典区题（reserved）。
  *
  * 判据写成结构而不是写死两个 qid：「经典区」＝ 非 hidden、非 diag。今天正好是
  * TMUA 2018 P1 Q19 与 MAT 2023 Q1J（测试钉住）；哪天卷一换题，规则自己跟上。
- * 9.0 Trivial 区（hidden）的考题不收：没解锁的人见不到它们，而能考的只有没解锁的人
+ * 9.0 Trivial 区（hidden）的考题不收：解锁后仍可在原区练习。
  */
 export function reservedQids(papers, indexByQid) {
   const out = new Set();
@@ -153,7 +160,7 @@ export function reservedQids(papers, indexByQid) {
 }
 
 /** diag.json 的内容。卷二可以是 null（准备中），卷一永远是满的数组 */
-export function diagnosticPapersJson(p1, p2) {
+export function diagnosticPapersJson(p1, p2, pool) {
   return {
     v: DIAG75_VERSION,
     exam: DIAG75_EXAM,
@@ -161,5 +168,6 @@ export function diagnosticPapersJson(p1, p2) {
       { id: 'p1', qids: [...p1] },
       { id: 'p2', qids: p2 ? [...p2] : null },
     ],
+    ...(Array.isArray(pool) && pool.length > 0 ? { pool: [...pool] } : {}),
   };
 }

@@ -91,7 +91,7 @@ export function attemptsLeft(diag?: DiagnosticProgress): number {
 /**
  * 介绍页要不要多说一句「旧版下线了、以前的次数不算」：只给考过旧 GMAT 诊断
  * （legacyAttempts > 0）、还没碰过 7.5+ 的人。考过一次 7.5+ 之后，这句话就不再是新消息了；
- * 旧 GMAT 通过的人已经解锁，本来也看不到介绍页
+ * 旧 GMAT 的战绩不会扣减新考试的机会
  */
 export function showLegacyNote(legacyAttempts: number, diag75?: DiagnosticProgress): boolean {
   return legacyAttempts > 0 && !diag75?.attempts;
@@ -127,6 +127,28 @@ export interface DiagnosticPapers {
   v: 2;
   exam: typeof DIAGNOSTIC_EXAM;
   papers: DiagnosticPaper[];
+  pool?: number[];
+}
+
+/** 解锁后加练优先抽 Grill 里还没有的题。两组各自洗牌，不改变原始题池。 */
+export function pickDiagnosticPoolQids(
+  pool: readonly number[],
+  count = DIAGNOSTIC_PAPER_SIZE,
+  seen: ReadonlySet<number> = new Set(),
+  rng: () => number = Math.random,
+): number[] {
+  const unseen: number[] = [];
+  const repeats: number[] = [];
+  for (const qid of new Set(pool)) {
+    (seen.has(qid) ? repeats : unseen).push(qid);
+  }
+  for (const group of [unseen, repeats]) {
+    for (let i = group.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [group[i], group[j]] = [group[j], group[i]];
+    }
+  }
+  return [...unseen, ...repeats].slice(0, Math.max(0, count));
 }
 
 const PAPER_IDS: readonly DiagnosticPaperId[] = ['p1', 'p2'];
@@ -135,7 +157,8 @@ function isQidList(value: unknown): value is number[] {
   return (
     Array.isArray(value) &&
     value.length > 0 &&
-    value.every((qid) => Number.isSafeInteger(qid) && (qid as number) > 0)
+    value.every((qid) => Number.isSafeInteger(qid) && (qid as number) > 0) &&
+    new Set(value).size === value.length
   );
 }
 
@@ -146,15 +169,16 @@ function isQidList(value: unknown): value is number[] {
  * 「取到了但不是那份数据」。
  *
  * 旧的 v1（GMAT 两卷制 { v: 1, sets }）一律拒收：下线了的考试不能因为一份旧缓存
- * 死灰复燃。卷一必须是满的；卷二可以是 null（准备中）
+ * 死灰复燃。卷一必须是满的；卷二可以是 null（准备中）；各卷与补充池均去重且与卷一互斥
  */
 export function parseDiagnosticPapers(data: unknown): DiagnosticPapers {
-  const d = data as { v?: unknown; exam?: unknown; papers?: unknown } | null;
+  const d = data as { v?: unknown; exam?: unknown; papers?: unknown; pool?: unknown } | null;
   const papers = d?.papers;
-  const ok =
+  const shapeOk =
     !!d &&
     d.v === 2 &&
     d.exam === DIAGNOSTIC_EXAM &&
+    (d.pool === undefined || isQidList(d.pool)) &&
     Array.isArray(papers) &&
     papers.length === PAPER_IDS.length &&
     papers.every((paper, i) => {
@@ -162,11 +186,16 @@ export function parseDiagnosticPapers(data: unknown): DiagnosticPapers {
       if (!p || p.id !== PAPER_IDS[i]) return false;
       return isQidList(p.qids) || (i > 0 && p.qids === null);
     });
-  if (!ok) throw new Error('diag.json shape mismatch');
-  return d as DiagnosticPapers;
+  if (!shapeOk) throw new Error('diag.json shape mismatch');
+  const parsed = d as DiagnosticPapers;
+  const p1Set = new Set(parsed.papers[0].qids as number[]);
+  const p2 = parsed.papers[1].qids;
+  if (p2 && p2.some((qid) => p1Set.has(qid))) throw new Error('diag.json shape mismatch');
+  if (parsed.pool && parsed.pool.some((qid) => p1Set.has(qid))) throw new Error('diag.json shape mismatch');
+  return parsed;
 }
 
-/** 卷定义。只在 9.0 还锁着（也就是真有可能要考）时才取，不占冷启动 */
+/** 读取正式卷与可选的加练题池。 */
 export async function fetchDiagnosticPapers(): Promise<DiagnosticPapers> {
   const res = await fetch(`${EXAM_DATA}/diag.json`);
   if (!res.ok) throw new Error(`diag.json ${res.status}`);
@@ -183,7 +212,7 @@ export type DiagnosticStatus =
   | { kind: 'unavailable' }
   /** 两次机会都用完了 */
   | { kind: 'exhausted' }
-  /** 已经通过（解锁之后本来就看不到介绍页，兜底） */
+  /** 已经通过，仍可加练 */
   | { kind: 'passed' };
 
 /**

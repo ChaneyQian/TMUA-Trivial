@@ -1939,3 +1939,15 @@ Mock「Answers are marked when the exam ends. The countdown keeps running while 
   - `Exam.module.css` `.zoneTabs` 改为窄屏默认 `padding-top: 48px`（整排落于 40px 顶栏下方铺满舞台，彻底消除 639–640px 小数视口空档与旧右浮动缩进），`≥ 640px` 覆写 `padding-top: 0; padding-left: 88px; padding-right: 140px`；
   - `Progress.module.css` `.head` 在 `> 640px` 留 `padding-left: 68px`、`440–640px` 留 `74px`、`≤ 439px` 落到顶栏下方并归零左内边距；
   - 经 `codex-bridge` 独立只读交叉审查检出 2 项必改（639–640px 小数视口空档、浅色悬停字色 4.39:1 对比度）及 `color-mix()` 回退与动态宽测断言全部回修；无头 Chrome 25 项多视图（Deck / Zone / Progress）× 5 视口（320 / 375 / 440 / 640 / 1280）× 三主题 × 中英双语实测零碰撞、零横向溢出、零静置动画、展开收起正常。
+
+## 32. 7.5+ Diagnostic 补充题池（Add Prac Compendium）与直达入口〔已交付 · 2026-12-30〕
+
+- **补充题源（`scripts/diag75-compendium.mjs`）**：从 `TMUA_AddPracCompendium_St.tex`（`practice_list.txt`）与 `TMUA_AddPracCompendium_Key.tex` 核对并收录全套 118 题（6 大专题：Calculus 14、Graph Sketching 22、Polynomials 44、Geometry 8、Statistics & Probability 4、Logic & Proof 26），逐题与 `data/` 答案零偏差；两道 `MAT Specimen 2` 重复题分别规范映射至原题 `20050300102`（已在卷一）与 `20020300106`。去除卷一已占的 2 题后，116 道非卷一真题与 5 道已复核 `SMT` 组成 **121 题补充抽送池**。
+- **卷二满卷与隔离口径（`scripts/diag75-papers.mjs` + `scripts/build-data.mjs`）**：
+  - 卷一保持原 10 道固定精选 7.5+ 题不变；卷二优先按章节轮转取已复核 `SMT`（现 5 题），不足 10 题时按 Add Prac Compendium 6 大专题顺序确定性轮转补足（现 5 题），零随机、与卷一互斥，卷二就此正式就绪不再处于「准备中」；
+  - `diag.json`（v2）新增可选 `pool` 字段落盘 121 题补充池，`parseDiagnosticPapers` 严校去重及与卷一互斥；
+  - 按裁定不把 Compendium 的 104 道经典题标为 `reserved`——仅原卷一经典 2 题（`20180211900`、`20230300110`）继续移出练习池，Compendium 其余真题在经典区与 9.0 区照常可练。
+- **直达入口与解锁后加练（`ExamApp.tsx` + `CardDeck.tsx` + `DiagnosticIntro.tsx` + `DiagnosticResult.tsx`）**：
+  - 保留锁定态 `03 9.0 Trivial` 卡片/页签入口，新增 `StageView = 'diagnostic'`：选区大厅 `.progressRow` 进度条旁并列 `7.5+ Diagnostic ›` 胶囊钮，各选区顶部 `.zoneTabs` 末位增加 `Diagnostic` 页签，并修复复烤区「去看 Diagnostic」在已解锁态下的直达路径；
+  - 介绍页新增双语「题目来源」说明卡；未解锁用户仍严格走 2 次正式卷（卷一 / 卷二）解锁闸；已解锁用户可通过 `startDiagnosticPool` 从 121 题补充池优先抽尚未进入 Grill 的 10 题限时加练，交卷走 `bindGrill` 绑定进复烤区且不改写正式 `diag75.attempts`。
+- **交叉审查与实屏验证**：经 `codex-bridge` 独立只读审查回修 4 项必改与建议项——`[phase, stageView]` 返回面板焦点恢复以保 `Escape` 可用、异步拉题切换页面时的令牌取消、跨标签页开考/交卷单调对账、浅色主题 `.progressBtn:hover` / `.zoneTabOn` / `.zoneTabNo` WCAG AA 对比度修复、恢复 `SMT-Ch\d+-Q\d+` 严格断言并撤回无关简答题构建日志改动；全仓 `npm run build`、`npm test`（511 / 511）与无头 Chrome 全路径实屏核验全绿。

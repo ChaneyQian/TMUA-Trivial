@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { practiceQids } from '../src/lib/progress.ts';
+import { DIAG75_COMPENDIUM_SPEC } from '../scripts/diag75-compendium.mjs';
 import {
   indexForLibraryMode,
   pickQidsForMode,
@@ -381,15 +382,9 @@ test('retired GMAT questions never reach diag.json, whether or not they are in t
   );
 });
 
-test('the shipped build carries DIAG75 only as diagnostic-only questions', (t) => {
-  // 真实产物的反向审计。Addition Resources 要等 sync 之后才进 data\，
-  // 在那之前这条让位——与 MAT Specimen 那条审计同一个体例，让位要在报告里看得见
+test('the shipped pool supplements verified SMT without reserving any more practice questions', () => {
   const index = readExamIndex();
   const diag75 = index.filter((entry) => entry.db === 'DIAG75');
-  if (diag75.length === 0) {
-    t.skip('Addition Resources 尚未同步进 data，本条审计让位');
-    return;
-  }
   const qids = new Set(diag75.map((entry) => entry.qid));
 
   for (const entry of diag75) {
@@ -406,9 +401,36 @@ test('the shipped build carries DIAG75 only as diagnostic-only questions', (t) =
   const [p1, p2] = diag.papers.map((paper) => paper.qids || []);
   assert.ok(p1.includes(99000200100), '卷一里有野题 Wild-Q01');
   assert.deepEqual(p1.filter((qid) => qids.has(qid)), [99000200100], '卷一里的 DIAG75 只有野题');
-  for (const qid of p2) {
-    assert.ok(qids.has(qid), `卷二的 ${qid} 不是 DIAG75`);
-    assert.match(readExamQuestion(qid).id, /^SMT-Ch\d+-Q\d+$/, `卷二的 ${qid} 不是 SMT 章末题`);
+  const smt = [...qids].filter((qid) => /^SMT-Ch\d+-Q\d+$/.test(readExamQuestion(qid).id));
+  const extra = DIAG75_COMPENDIUM_SPEC.map(({ qid }) => qid).filter((qid) => !p1.includes(qid));
+  assert.equal(smt.length, 5);
+  assert.equal(extra.length, 116);
+  assert.equal(diag.pool.length, 121);
+  assert.deepEqual(new Set(diag.pool), new Set([...smt, ...extra]));
+  assert.equal(p2.length, 10);
+  assert.equal(new Set(p2).size, 10);
+  assert.deepEqual(new Set(p2.slice(0, 5)), new Set(smt));
+  for (const qid of p2.slice(0, 5)) {
+    assert.match(readExamQuestion(qid).id, /^SMT-Ch\d+-Q\d+$/, `卷二的 SMT 题 ${qid} 标号格式不对`);
+  }
+  assert.ok(p2.slice(5).every((qid) => extra.includes(qid)));
+  assert.deepEqual(index.filter((entry) => entry.reserved).map(({ qid }) => qid).sort(), [20180211900, 20230300110]);
+  const classic = new Set(indexForLibraryMode(index, 'classic').map(({ qid }) => qid));
+  const hidden = new Set(indexForLibraryMode(index, 'hidden').map(({ qid }) => qid));
+  // 104 道经典区题里，只有卷一的 TMUA 2018 P1 Q19 已被保留。
+  const byQid = new Map(index.map((entry) => [entry.qid, entry]));
+  const classics = DIAG75_COMPENDIUM_SPEC.map(({ qid }) => byQid.get(qid))
+    .filter((entry) => !entry.hidden && !entry.diag);
+  assert.equal(classics.length, 104);
+  assert.deepEqual(classics.filter((entry) => entry.reserved).map(({ qid }) => qid), [20180211900]);
+  assert.equal(extra.filter((qid) => classic.has(qid)).length, 103);
+  assert.equal(extra.filter((qid) => hidden.has(qid)).length, 13);
+  for (const qid of diag.pool) {
+    assert.ok(byQid.has(qid), String(qid));
+    assert.equal(p1.includes(qid), false);
+    assert.notEqual(byQid.get(qid).db, 'GMAT');
+    const q = readExamQuestion(qid);
+    assert.ok(q.choices.some((choice) => choice.label === q.answer), q.id);
   }
   // 卷面墙与知识点倒排：与 GMAT 同规，一条都不收
   const papers = readExamJson('papers.json', (d) => d?.v === 1 && Array.isArray(d.papers));

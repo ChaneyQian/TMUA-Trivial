@@ -174,8 +174,17 @@ export function addSession(
   return { ...records, v: 1, q, s };
 }
 
+/** 加练只更新 Grill 绑定集，不消耗正式考试机会。 */
+export function bindGrill(records: Records, qids: number[]): Records {
+  const grill = new Set(records.grill ?? []);
+  for (const qid of qids) {
+    if (Number.isSafeInteger(qid) && qid > 0) grill.add(qid);
+  }
+  return { ...records, grill: [...grill] };
+}
+
 /**
- * 7.5+ Diagnostic 交卷（GMAT 诊断已下线，考试只有这一场）。只落两件事：
+ * 7.5+ Diagnostic 正式交卷。只落两件事：
  * 本场的题并入 Grill 绑定集（与 GMAT 时代同一个集合），diag75 记一次尝试。
  *
  * 刻意**不碰** q 和 s：
@@ -191,11 +200,9 @@ export function recordDiagnostic(
   identity: { now?: number } = {},
 ): Records {
   const now = identity.now ?? Date.now();
-  const grill = [...new Set([...(records.grill || []), ...qids])];
   const previous = records.diag75;
   return {
-    ...records,
-    grill,
+    ...bindGrill(records, qids),
     diag75: {
       // 通过一次就永久算通过：解锁不该因为后面考砸而被收回
       passed: previous?.passed === true || passed,

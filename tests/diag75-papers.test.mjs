@@ -12,19 +12,21 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { DIAG75_COMPENDIUM_SPEC, DIAG75_COMPENDIUM_TOPICS } from '../scripts/diag75-compendium.mjs';
 import {
   DIAG75_EXAM,
   DIAG75_PAPER1,
   DIAG75_PAPER_SIZE,
   DIAG75_VERSION,
   diagnosticPapersJson,
+  diagnosticPoolQids,
   paper1FromEnv,
   paper1Problems,
   reservedQids,
   selectPaper2,
   smtChapter,
 } from '../scripts/diag75-papers.mjs';
-import { readExamIndex, readExamJson } from './helpers/exam-data.mjs';
+import { readExamIndex, readExamJson, readExamQuestion } from './helpers/exam-data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -132,6 +134,31 @@ test('paper 2 rotates through chapters, qid order within each, and never changes
   const odd = [...ten.slice(0, 9), { qid: 1, id: 'SMT-Appendix-Q1' }];
   assert.equal(selectPaper2(odd).includes(1), true);
   assert.equal(selectPaper2(odd)[3], 1);
+});
+
+test('partial SMT is followed by book-order topic rounds, with unknown topics grouped last', () => {
+  const smt = [
+    { qid: 4, id: 'SMT-Ch10-Q1' }, { qid: 3, id: 'SMT-Ch3-Q2' },
+    { qid: 1, id: 'SMT-Ch3-Q1' }, { qid: 1, id: 'SMT-Ch3-Q1' },
+    { qid: 2, id: 'SMT-Ch5-Q1' }, { qid: 9, id: 'Wild-Q01' },
+  ];
+  const extra = [
+    [20, 'Geometry'], [10, 'Calculus'], [2, 'Calculus'], [4, 'Polynomials'],
+    [30, 'Other'], [8, 'Calculus'], [25, 'Graph Sketching'], [10, 'Geometry'],
+    [31, 'Appendix'], [21, 'Geometry'], [99, 'Logic and Proof'],
+  ].map(([qid, topic]) => ({ qid, topic }));
+  const exclude = new Set([2, 99]);
+  const expected = [1, 4, 3, 10, 25, 20, 30, 8, 21, 31];
+  assert.deepEqual(diagnosticPoolQids(smt, extra, exclude), expected);
+  assert.deepEqual(selectPaper2(smt, exclude, 10, extra), expected);
+  assert.deepEqual(selectPaper2(smt, exclude, 3, extra), [1, 4, 3]);
+  assert.deepEqual(selectPaper2(smt, exclude, 6, extra), expected.slice(0, 6));
+  assert.equal(selectPaper2(smt, exclude, 10, extra.filter(({ qid }) => qid !== 31)), null);
+  assert.deepEqual(exclude, new Set([2, 99]));
+  const json = diagnosticPapersJson([2], expected, expected);
+  assert.deepEqual(json.pool, expected);
+  assert.notEqual(json.pool, expected);
+  for (const pool of [[], null, 'x']) assert.equal('pool' in diagnosticPapersJson([2], null, pool), false);
 });
 
 test('only exam questions from the classic zone are reserved', () => {
@@ -256,7 +283,8 @@ function makeBank({ smt = true } = {}) {
   const expectedP2 = smt
     ? [q['3-1'], q['5-3'], q['6-2'], q['10-1'], q['3-2'], q['5-4'], q['6-9'], q['10-2'], q['3-5'], q['5-16']]
     : null;
-  return { bank, expectedP2 };
+  const expectedPool = smt ? [...expectedP2, q['10-3'], q['3-7']] : [];
+  return { bank, expectedP2, expectedPool };
 }
 
 function build(t, bank, env = {}) {
@@ -277,7 +305,7 @@ function cleanup(t, dir) {
 }
 
 test('a complete bank ships diag.json v2: paper 1 in order, paper 2 by chapter, GMAT nowhere', (t) => {
-  const { bank, expectedP2 } = makeBank();
+  const { bank, expectedP2, expectedPool } = makeBank();
   cleanup(t, bank);
   // 不设 DIAG75_PAPER1：走的是生产清单
   const { built, read } = build(t, bank);
@@ -291,6 +319,7 @@ test('a complete bank ships diag.json v2: paper 1 in order, paper 2 by chapter, 
       { id: 'p1', qids: USER_PAPER1 },
       { id: 'p2', qids: expectedP2 },
     ],
+    pool: expectedPool,
   });
   // 两卷互不重题
   const p1 = new Set(diag.papers[0].qids);
@@ -352,7 +381,36 @@ test('the classic-zone exam questions are reserved, and nothing else is', (t) =>
   assert.ok(topics.byTopic.Algebra.includes(20180211900), '知识点倒排照收，「练这类题」由前端的池子挡');
 });
 
-test('fewer than ten verified SMT questions leave paper 2 as null, paper 1 intact', (t) => {
+test('a mixed build uses indexed questions only and keeps pending MCQs out of both draws', (t) => {
+  const { bank } = makeBank({ smt: false });
+  cleanup(t, bank);
+  const smt = [smtFile(bank, 3, 1, 'TMUA'), smtFile(bank, 5, 3, 'TMUA')];
+  const extras = [
+    20160210500, 20170211800, 20180210800, 20190211800, 20180211700, 20160220800,
+    20180211200, 20170221000,
+  ];
+  for (const qid of extras) {
+    writeFile(bank, ['TMUA'], `${qid}.md`, tmua({ qid, id: String(qid), paper: 'TMUA P1' }));
+  }
+  const pending = 20180221900;
+  writeFile(bank, ['TMUA'], 'pending.md', [
+    ...tmua({ qid: pending, id: 'pending', paper: 'TMUA P2' }), 'TODO(待校对)',
+  ]);
+
+  const { built, read } = build(t, bank);
+  assert.equal(built.status, 0, built.stderr);
+  assert.match(built.stderr, /待校对.*pending\.md/);
+  assert.match(built.stdout, /卷二 10 道（已复核 SMT 2 道 \+ Add Prac Compendium 8 道）/);
+  assert.match(built.stdout, /补充题池：10 道/);
+  const diag = read('diag.json');
+  assert.deepEqual(diag.pool, [...smt, ...extras]);
+  assert.deepEqual(diag.papers[1].qids, diag.pool);
+  const index = read('index.json');
+  assert.equal(index.some(({ qid }) => qid === pending), false);
+  assert.deepEqual(index.filter((q) => q.reserved).map((q) => q.qid).sort((a, b) => a - b), CLASSIC_EXAM_QIDS);
+});
+
+test('fewer than ten combined candidates leave paper 2 as null, paper 1 intact', (t) => {
   const { bank } = makeBank({ smt: false });
   cleanup(t, bank);
   const { built, read } = build(t, bank);
@@ -361,6 +419,7 @@ test('fewer than ten verified SMT questions leave paper 2 as null, paper 1 intac
   const diag = read('diag.json');
   assert.deepEqual(diag.papers[0], { id: 'p1', qids: USER_PAPER1 });
   assert.deepEqual(diag.papers[1], { id: 'p2', qids: null });
+  assert.equal('pool' in diag, false);
   assert.match(built.stdout, /卷二暂不出卷（已复核 SMT 只有 0 道，不足 10 道）/);
   // 卷二缺席不影响 reserved：卷一的经典区考题照样移出练习池
   const reserved = read('index.json').filter((entry) => entry.reserved).map((entry) => entry.qid);
@@ -429,6 +488,25 @@ test('an empty bank still reports the floor first, and DIAG75_PAPER1=off ships n
 
 // ---------------- 真实产物 ----------------
 
+test('all 118 Compendium questions are gradeable and agree with the six-topic answer key', () => {
+  const spec = DIAG75_COMPENDIUM_SPEC;
+  assert.equal(spec.length, 118);
+  assert.equal(new Set(spec.map(({ qid }) => qid)).size, 118);
+  assert.equal(DIAG75_COMPENDIUM_TOPICS.length, 6);
+  assert.deepEqual([...new Set(spec.map(({ topic }) => topic))], DIAG75_COMPENDIUM_TOPICS);
+  assert.deepEqual(spec.filter(({ key }) => /^2009_SPECIMEN_MAT_2-[HI]$/.test(key)).map(({ qid }) => qid),
+    [20050300102, 20020300106]);
+  const indexed = new Set(readExamIndex().map(({ qid }) => qid));
+  for (const { qid, answer, label } of spec) {
+    assert.ok(indexed.has(qid), label);
+    const question = readExamQuestion(qid);
+    // 1996–1998 MAT 的答案表写作 (iii)，题库的选项标号为 iii。
+    const expected = answer.replace(/^\(([iv]+)\)$/i, '$1').toUpperCase();
+    assert.equal(question.answer.toUpperCase(), expected, label);
+    assert.ok(question.choices.some((choice) => choice.label === question.answer), label);
+  }
+});
+
 test('the shipped diag.json is the 7.5+ shape with the fixed paper 1', () => {
   const diag = readExamJson('diag.json', (d) => d?.v === 2 && Array.isArray(d.papers));
   const index = readExamIndex();
@@ -439,14 +517,20 @@ test('the shipped diag.json is the 7.5+ shape with the fixed paper 1', () => {
   assert.deepEqual(diag.papers[0].qids, USER_PAPER1);
   for (const qid of diag.papers[0].qids) assert.ok(byQid.has(qid), `卷一的 ${qid} 不在 index 里`);
 
-  // 卷二：要么准备中（null），要么是 10 道不与卷一重复的 DIAG75 SMT 题
+  // 卷二先按章节取完 5 道 SMT，再从前 5 个专题各取一道。
   const p2 = diag.papers[1].qids;
-  if (p2 !== null) {
-    assert.equal(p2.length, DIAG75_PAPER_SIZE);
-    for (const qid of p2) {
-      assert.equal(byQid.get(qid)?.db, 'DIAG75', `卷二的 ${qid} 不是 DIAG75`);
-      assert.equal(USER_PAPER1.includes(qid), false);
-    }
+  assert.deepEqual(p2, [
+    90020210300, 90020230300, 90020340900, 90020311300, 90020331600,
+    20160210500, 20170211800, 20180210800, 20190211800, 20180211700,
+  ]);
+  assert.deepEqual(diag.pool.slice(0, DIAG75_PAPER_SIZE), p2);
+  assert.equal(diag.pool.length, 121);
+  assert.equal(new Set(diag.pool).size, 121);
+  for (const qid of diag.pool) {
+    assert.ok(byQid.has(qid), String(qid));
+    assert.equal(USER_PAPER1.includes(qid), false);
+    assert.notEqual(byQid.get(qid).db, 'GMAT');
+    assert.equal(byQid.get(qid).reserved, undefined);
   }
 
   // GMAT 下线：一道都不在卷里

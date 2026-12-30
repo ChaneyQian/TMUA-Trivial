@@ -31,10 +31,12 @@ import {
   type PapersData,
 } from '@/lib/papers';
 import {
+  DIAGNOSTIC_PAPER_SIZE,
   attemptsLeft,
   diagnosticStatus,
   fetchDiagnosticPapers,
   isPass,
+  pickDiagnosticPoolQids,
   remainingSeconds,
   type DiagnosticPapers,
 } from '@/lib/diagnostic';
@@ -76,6 +78,7 @@ import {
   validCompletedCount,
   wrongRanking,
   grillCount,
+  bindGrill,
   mergeDiagnostic,
   recordDiagnostic,
   HIDDEN_UNLOCK_COUNT,
@@ -114,8 +117,8 @@ import styles from './Exam.module.css';
  * 全局键盘那句 `if (phase !== 'exam' || !q) return;` 也天然把诊断挡在外面。
  */
 type Phase = 'setup' | 'loading' | 'exam' | 'result' | 'diagnostic' | 'diagResult';
-/** setup 相内部的三个子视图；phase 仍是四相，exam 运行时完全不受影响 */
-type StageView = 'deck' | 'zone' | 'progress';
+/** 大厅子视图。Diagnostic 介绍页与答题阶段分开。 */
+type StageView = 'deck' | 'zone' | 'progress' | 'diagnostic';
 /**
  * 本场是从复烤区哪一块开出来的；不是复烤区来的就是 null。
  * 成绩页的错题闭环回执（B3）和复烤区顶部的操作回执（B5）都只认这一个标记。
@@ -243,8 +246,8 @@ export default function ExamApp() {
   const [frontZone, setFrontZone] = useState<ZoneId>('classic');
   // 光效开关（lib/fx）：关着时环境光整个不渲染——不是透明，是省下它的显存与合成层
   const fx = useFx();
-  // deck = 选区一级页；zone = 展开的配置面板；progress = 成绩回顾面板。
-  // 三者共用 .stage 的同一个 grid 格，只在 280ms 过渡窗口内和 deck 交叠。
+  // 选区、配置面板、成绩回顾与独立的 Diagnostic 入口。
+  // 共用 .stage 的同一个 grid 格，只在 280ms 过渡窗口内和 deck 交叠。
   const [stageView, setStageView] = useState<StageView>('deck');
   const [deckLive, setDeckLive] = useState(true); // deck 是否还挂着（过渡窗口内与面板共存）
   const [deckFocus, setDeckFocus] = useState(false);
@@ -393,7 +396,7 @@ export default function ExamApp() {
   const zoneBlockReason = (id: ZoneId): string => {
     const zone = zoneById(id);
     if (zone.comingSoon) return t.block.comingSoon(t.zone.title[id]);
-    // 05 密卷在开放窗口外：卡照样能转到前位看，但不展开、页签也不进。
+    // 05 密卷在开放窗口外：卡照样能转到前位看，但不开放答题。
     // 锁着（窗口内、还没输密码）不算展不开——展开动作就是密码面板，同 9.0 锁定态展开成介绍页
     if (id === 'sealed' && sealedPhaseNow === 'before') return t.sealed.blockNotYet;
     if (id === 'sealed' && sealedPhaseNow === 'ended') return t.sealed.blockEnded;
@@ -402,8 +405,19 @@ export default function ExamApp() {
   /** 密卷此刻为什么进不去（窗口外）；空串＝窗口内（锁不锁另说） */
   const sealedClosedReason = zoneBlockReason('sealed');
 
+  /** 取消在途的 Diagnostic 异步拉题（切换页面/返回选区时避免过期响应或报错串台） */
+  const diagLoadTokenRef = useRef(0);
+  const cancelDiagnosticLoad = () => {
+    diagLoadTokenRef.current += 1;
+    if (phase === 'loading') {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      setPhase('setup');
+    }
+  };
+
   /** 离开 deck 去某个覆盖视图：deck 淡出，280ms 后卸载 */
   const leaveDeckFor = (view: Exclude<StageView, 'deck'>) => {
+    cancelDiagnosticLoad();
     setDeckHint('');
     setError(''); // 上一个视图留下的抽题错误不带过去
     setDeckFocus(false);
@@ -424,7 +438,18 @@ export default function ExamApp() {
     leaveDeckFor('zone');
   };
 
+  const openDiagnostic = () => {
+    if (stageView === 'deck') {
+      leaveDeckFor('diagnostic');
+      return;
+    }
+    cancelDiagnosticLoad();
+    setError('');
+    setStageView('diagnostic');
+  };
+
   const backToDeck = () => {
+    cancelDiagnosticLoad();
     if (deckTimerRef.current) window.clearTimeout(deckTimerRef.current);
     setDeckLive(true);
     setStageView('deck');
@@ -442,23 +467,22 @@ export default function ExamApp() {
     else chooseZone(id);
   };
 
-  /** 顶部小页签换区：换到展不开的区就退回 deck，并说明原因 */
+  /** 从 Diagnostic 切到尚未开放的区时，保留页签并显示该区的开放状态。 */
   const selectZoneFromTab = (id: ZoneId) => {
+    cancelDiagnosticLoad();
     // 页签切区不清残留报错的话，复烤区抽题失败的红字会跟到经典区的 errMsg 里
     setError('');
     const blocked = zoneBlockReason(id);
-    if (!blocked) {
-      chooseZone(id);
+    if (blocked && stageView !== 'diagnostic') {
+      setFrontZone(id);
+      backToDeck();
+      setDeckHint(blocked);
       return;
     }
-    setFrontZone(id);
-    backToDeck();
-    setDeckHint(blocked);
+    if (blocked) setFrontZone(id);
+    else chooseZone(id);
+    setStageView('zone');
   };
-
-  useEffect(() => {
-    if (stageView !== 'deck') panelRef.current?.focus();
-  }, [stageView]);
 
   /**
    * 密码面板输对了：落盘本期印记、对齐时钟，面板就地换成配置面板。
@@ -533,6 +557,10 @@ export default function ExamApp() {
   const [minutes, setMinutes] = useState(defaultMinutes(10));
   const [minutesTouched, setMinutesTouched] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (phase === 'setup' && stageView !== 'deck') panelRef.current?.focus();
+  }, [phase, stageView]);
 
   /**
    * 记住的题库若在当前区里一道题都没有，退到这个区第一个有题的库。
@@ -924,19 +952,18 @@ export default function ExamApp() {
   };
 
   // ---- 7.5+ Diagnostic ----
-  // GMAT 两卷制已下线（2026-09-28）：diag.json 只有 7.5+ 的两卷，入口也只有这一场
-  /** 本场这一卷的题，按固定顺序；不在考就是空数组 */
+  /** 本场的题，按出题顺序；不在考就是空数组 */
   const [diagQuestions, setDiagQuestions] = useState<ExamQuestion[]>([]);
-  /** 本场是第几次机会（1 起），题头据此显示 Paper 1 / Paper 2 */
+  /** 正式卷为 1 / 2，题池加练为 0。 */
   const [diagNth, setDiagNth] = useState(1);
   const [diagPassed, setDiagPassed] = useState(false);
   const [diagBound, setDiagBound] = useState(0);
   const [diagPapers, setDiagPapers] = useState<DiagnosticPapers | null>(null);
 
-  // 卷定义只在 9.0 还锁着（也就是真有可能要考）时才取，不占冷启动。
+  // 解锁前预取，解锁后打开 Diagnostic 时再取。
   // 取不到（或形状闸拒收，比如撞上旧的 v1 缓存）就一直是 null，介绍页按「尚未就绪」处理
   useEffect(() => {
-    if (hiddenUnlocked || diagPapers) return;
+    if (diagPapers || (hiddenUnlocked && stageView !== 'diagnostic')) return;
     let alive = true;
     fetchDiagnosticPapers()
       .then((papers) => {
@@ -946,46 +973,81 @@ export default function ExamApp() {
     return () => {
       alive = false;
     };
-  }, [hiddenUnlocked, diagPapers]);
+  }, [hiddenUnlocked, stageView, diagPapers]);
 
-  /** 介绍页的 Start。和 start() 一样必须是同步手势链，全屏才批准 */
-  const startDiagnostic = async () => {
-    // 开考闸的第二道：介绍页不给按钮只是展示层，真正的拦截在这里。
-    // 「仅两次机会」「卷二没出齐不能开考」都落在 diagnosticStatus 这一个判据上，
-    // 与介绍页同一个函数——不能只押在一个三元表达式上。
-    const status = diagnosticStatus(diagPapers, records.diag75);
-    if (!index || status.kind !== 'ready') return;
+  /** 正式卷和加练都必须在点击手势的同步调用链里请求全屏。 */
+  const beginDiagnostic = () => {
+    const token = ++diagLoadTokenRef.current;
     setError('');
     // 一场诊断也是「新的上一场」：不清的话，考完回到复烤区顶上还挂着更早那场的回执
     setGrillReceipt(null);
     setPhase('loading');
     document.documentElement.requestFullscreen?.().catch(() => {});
+    return token;
+  };
+
+  const diagnosticLoadFailed = (e: unknown, token: number) => {
+    if (diagLoadTokenRef.current !== token) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setError(e instanceof Error ? e.message : t.errors.pickFailed);
+    setPhase('setup');
+  };
+
+  const startDiagnostic = async () => {
+    const status = diagnosticStatus(diagPapers, records.diag75);
+    if (!index || status.kind !== 'ready') return;
+    // 跨标签页对账：另一个标签页若已用掉机会或通过，拒绝拿过期快照重开同一卷
+    const fresh = mergeDiagnostic(records, loadRecords());
+    const freshStatus = diagnosticStatus(diagPapers, fresh.diag75);
+    if (freshStatus.kind !== 'ready' || freshStatus.nth !== status.nth) {
+      setRecords(fresh);
+      return;
+    }
+    const token = beginDiagnostic();
     try {
       // 第 N 次机会固定考第 N 卷、零随机；卷内顺序就是出题顺序，
       // 必须原样取回，不能走会洗牌的 buildExam
       const questions = await fetchQuestions(status.qids);
+      if (diagLoadTokenRef.current !== token) return;
       if (questions.length === 0) throw new Error(t.errors.emptySelection);
       setDiagQuestions(questions);
       setDiagNth(status.nth);
       setPhase('diagnostic');
     } catch (e) {
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      setError(e instanceof Error ? e.message : t.errors.pickFailed);
-      setPhase('setup');
+      diagnosticLoadFailed(e, token);
+    }
+  };
+
+  const startDiagnosticPool = async () => {
+    if (!index || !hiddenUnlocked || !diagPapers?.pool || diagPapers.pool.length < DIAGNOSTIC_PAPER_SIZE) return;
+    const latest = mergeDiagnostic(records, loadRecords());
+    const qids = pickDiagnosticPoolQids(diagPapers.pool, DIAGNOSTIC_PAPER_SIZE, new Set(latest.grill ?? []));
+    const token = beginDiagnostic();
+    try {
+      const questions = await fetchQuestions(qids);
+      if (diagLoadTokenRef.current !== token) return;
+      if (questions.length !== DIAGNOSTIC_PAPER_SIZE) throw new Error(t.errors.emptySelection);
+      setDiagQuestions(questions);
+      setDiagNth(0);
+      setPhase('diagnostic');
+    } catch (e) {
+      diagnosticLoadFailed(e, token);
     }
   };
 
   /**
-   * 诊断交卷。只落两件事：Grill 绑定集、diag75（attempts / passed）。
+   * 诊断交卷更新 Grill 绑定集，只有正式卷更新 diag75（attempts / passed）。
    * q 和 s 一个都不写——写了对错就会经错题榜 / Sessions 导出表泄出去。
    * 机会在这里、也只在这里消耗：放弃与刷新都走不到这一步
    */
   const finishDiagnostic = ({ right, qids }: { right: number; qids: number[] }) => {
     const passed = isPass(right, qids.length);
-    const next = recordDiagnostic(records, qids, passed);
+    const updated = diagNth === 0 ? bindGrill(records, qids) : recordDiagnostic(records, qids, passed);
+    // 与本地最新持久化记录做单调合并：不让旧标签页回退已用机会或抹掉已通过状态
+    const next = mergeDiagnostic(updated, loadRecords());
     saveRecords(next);
     setRecords(next);
-    setDiagPassed(next.diag75?.passed === true);
+    setDiagPassed(passed);
     setDiagBound(qids.length);
     setDiagQuestions([]);
     setPhase('diagResult');
@@ -993,8 +1055,9 @@ export default function ExamApp() {
   };
 
   const leaveDiagnostic = () => {
+    if (diagNth !== 0 && !hiddenUnlocked) chooseZone('trivial');
     setPhase('setup');
-    setStageView('zone');
+    setStageView(diagNth === 0 || hiddenUnlocked ? 'diagnostic' : 'zone');
     setDeckLive(false);
   };
 
@@ -1032,7 +1095,9 @@ export default function ExamApp() {
   /** 诊断成绩页 → 复烤区：把刚绑上的这批题直接摆到面前 */
   const goToGrillFromResult = () => {
     chooseZone('grill');
-    leaveDiagnostic();
+    setStageView('zone');
+    setDeckLive(false);
+    setPhase('setup');
   };
 
   /**
@@ -1050,10 +1115,15 @@ export default function ExamApp() {
     return line(grillReceipt.n, grillReceipt.right);
   };
 
-  /** 空态里的指路：转到 9.0 卡并展开（锁着就是 Diagnostic 介绍页） */
+  /** 锁着时沿用 9.0 的介绍页，解锁后直达独立入口。 */
   const goToDiagnostic = () => {
-    chooseZone('trivial');
-    setError('');
+    if (!hiddenUnlocked) {
+      chooseZone('trivial');
+      setStageView('zone');
+      setError('');
+      return;
+    }
+    openDiagnostic();
   };
 
   /**
@@ -1322,7 +1392,7 @@ export default function ExamApp() {
           }}
         >
           <IdBadge />
-          {/* 右上角一簇圆钮，从左到右：配色、光效、中/英。和中/英钮一样只在设置页（选区 / 配置 / 进度三个视图）
+          {/* 右上角一簇圆钮，从左到右：配色、光效、中/英。和中/英钮一样只在设置页
               出现，答题页没有（那里保留顶栏的配色下拉框，两处读写同一个 lib/theme）。
               树序与视觉从左到右一致：Tab 的先后不跳 */}
           <ThemeToggle />
@@ -1426,6 +1496,7 @@ export default function ExamApp() {
                 // requestFullscreen 只在用户手势的同步调用链里才批准
                 onStart: () => void start(),
               }}
+              diagnostic={{ label: t.deck.diagnosticEntry, onOpen: openDiagnostic }}
               progress={{
                 label:
                   practiceStats.seen > 0
@@ -1459,7 +1530,7 @@ export default function ExamApp() {
             </div>
           )}
 
-          {stageView === 'zone' && (
+          {(stageView === 'zone' || stageView === 'diagnostic') && (
         <div className={styles.panelLayer} ref={panelRef} tabIndex={-1}>
           <div className={styles.zoneTabs}>
             <button type="button" className={styles.zoneBack} onClick={backToDeck}>
@@ -1469,18 +1540,26 @@ export default function ExamApp() {
               <button
                 key={zone.id}
                 type="button"
-                className={`${styles.zoneTab} ${zone.id === frontZone ? styles.zoneTabOn : ''}`}
+                className={`${styles.zoneTab} ${stageView === 'zone' && zone.id === frontZone ? styles.zoneTabOn : ''}`}
                 onClick={() => selectZoneFromTab(zone.id)}
-                aria-current={zone.id === frontZone ? 'true' : undefined}
+                aria-current={stageView === 'zone' && zone.id === frontZone ? 'true' : undefined}
               >
                 <span className={styles.zoneTabNo}>{zone.no}</span>
                 {t.zone.title[zone.id]}
               </button>
             ))}
+            <button
+              type="button"
+              className={`${styles.zoneTab} ${stageView === 'diagnostic' ? styles.zoneTabOn : ''}`}
+              onClick={openDiagnostic}
+              aria-current={stageView === 'diagnostic' ? 'true' : undefined}
+            >
+              {t.diagnostic.tabLabel}
+            </button>
           </div>
 
-          {/* 9.0 还没解锁时，展开动作给的是 7.5+ Diagnostic 介绍页而不是抽题配置 */}
-          {frontZone === 'trivial' && !hiddenUnlocked ? (
+          {/* 独立入口与锁定的 9.0 共用介绍页 */}
+          {stageView === 'diagnostic' || frontZone === 'trivial' && !hiddenUnlocked ? (
             <>
               <DiagnosticIntro
                 papers={diagPapers}
@@ -1489,6 +1568,8 @@ export default function ExamApp() {
                 legacyAttempts={records.diag?.attempts ?? 0}
                 busy={phase === 'loading' || !index}
                 onStart={() => void startDiagnostic()}
+                unlocked={hiddenUnlocked}
+                onStartPool={() => void startDiagnosticPool()}
                 charge={{
                   progress: unlockProgress,
                   value: completedCount,
@@ -1497,9 +1578,12 @@ export default function ExamApp() {
               />
               {error && <div className={styles.errMsg}>{error}</div>}
             </>
+          ) : zoneById(frontZone).comingSoon ? (
+            <div className={styles.setupCard} role="status">
+              {t.block.comingSoon(t.zone.title[frontZone])}
+            </div>
           ) : frontZone === 'sealed' && !sealedUnlocked ? (
-            /* 05 密卷锁着时，展开动作给的是密码面板（同 9.0 锁定态展开成介绍页）。
-               窗口外正常进不来；页面挂着跨过关门那一刻，面板就地换成「密卷本期已封存，期待明年再见」 */
+            /* 05 密卷锁着时显示密码面板，窗口外只显示开放状态。 */
             <SealedGate
               phase={sealedPhaseNow}
               tries={sealedTries}
@@ -1584,6 +1668,7 @@ export default function ExamApp() {
     return (
       <DiagnosticResult
         passed={diagPassed}
+        poolRun={diagNth === 0}
         bound={diagBound}
         attemptsLeft={attemptsLeft(records.diag75)}
         // 交卷已落盘，records 是新的：没过、还有机会、但卷二没出齐时，文案要先说「现在还考不了」

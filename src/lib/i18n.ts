@@ -50,6 +50,7 @@ const zh = {
     frontAria: (no: string, title: string) => `${no} ${title}，转到前位`,
     // 锁定的 9.0 卡展开的是 7.5+ Diagnostic 的介绍页，不是直接开考——读屏念的要是它真会做的事
     diagnosticAria: (no: string, title: string) => `${no} ${title}，查看 7.5+ Diagnostic 说明`,
+    diagnosticEntry: '7.5+ Diagnostic ›',
     // 锁着的密卷展开的是密码面板
     passwordAria: (no: string, title: string) => `${no} ${title}，输入密码`,
   },
@@ -294,6 +295,15 @@ const zh = {
   // 数字全从 lib/diagnostic 的常量传进来，改规则不必改文案
   diagnostic: {
     title: '7.5+ Diagnostic',
+    tabLabel: 'Diagnostic',
+    scopeTitle: '题目来源',
+    scopeBody: (poolCount: number) =>
+      '卷一固定为 10 道精选 7.5+ 题。' +
+      `卷二和加练共用题池${poolCount ? `（${poolCount} 题）` : ''}，题目来自已复核的 SMT 和 Add Prac Compendium 的 6 个专题。` +
+      '除卷一保留题外，题集中的真题仍可在原练习区练习。',
+    startPool: (n: number) => `开始限时加练（${n} 题）`,
+    poolHint: (poolCount: number) => `从 ${poolCount} 道题中优先抽取尚未加入 Grill 的题。加练不占用正式考试机会。`,
+    unlockedNote: '9.0 Trivial 已解锁，可随时加练。',
     lead: (n: number) => `一场 ${n} 道题的限时小测，题目都不简单。通过就解锁 9.0 Trivial。`,
     rulesTitle: '怎么考',
     rulePaper: (n: number) => `一卷，一共 ${n} 道题。`,
@@ -304,7 +314,7 @@ const zh = {
     rulePass: (mark: number, total: number) =>
       `答对 ${mark} 题就通过（共 ${total} 题）。考完只显示通过（PASS）或未通过（FAIL）。`,
     ruleChances: (n: number) =>
-      `一共 ${n} 次机会，每次的题都不一样。交卷才算用掉一次，中途放弃或刷新不算。`,
+      `正式考试有 ${n} 次机会，每次的题都不一样。交卷才算用掉一次，中途放弃或刷新不算。`,
     ruleUnlock: '通过就解锁 9.0 Trivial。它和做满 365 题是并列的两条路，走通一条就行。',
     start: '开始 7.5+ Diagnostic',
     starting: '准备中…',
@@ -322,7 +332,7 @@ const zh = {
     unavailable: '诊断题库尚未就绪',
     orPractice: '也可以继续练习，做满 365 题同样解锁',
     grillBound: (n: number) => `${n} 道题已绑定`,
-    paper: (n: number) => `Paper ${n}`,
+    paper: (n: number) => (n > 0 ? `Paper ${n}` : '题池加练'),
     abandon: '放弃',
     abandonConfirm: '放弃本次诊断？本次不计入尝试次数。',
     abandonNote: '倒计时不会暂停。',
@@ -411,6 +421,7 @@ const en: Strings = {
     openAria: (no: string, title: string) => `${no} ${title}, open settings`,
     frontAria: (no: string, title: string) => `${no} ${title}, bring to front`,
     diagnosticAria: (no: string, title: string) => `${no} ${title}, view the 7.5+ Diagnostic`,
+    diagnosticEntry: '7.5+ Diagnostic ›',
     passwordAria: (no: string, title: string) => `${no} ${title}, enter the password`,
   },
 
@@ -626,6 +637,16 @@ const en: Strings = {
 
   diagnostic: {
     title: '7.5+ Diagnostic',
+    tabLabel: 'Diagnostic',
+    scopeTitle: 'Question sources',
+    scopeBody: (poolCount: number) =>
+      'Paper 1 has 10 fixed, hand-picked 7.5+ questions. ' +
+      `Paper 2 and pool runs share a pool${poolCount ? ` of ${poolCount} questions` : ''} from verified SMT material and 6 Add Prac Compendium topics. ` +
+      'Compendium past questions stay in regular practice except those reserved for Paper 1.',
+    startPool: (n: number) => `Start a timed pool run (${n} questions)`,
+    poolHint: (poolCount: number) =>
+      `Of the ${poolCount} questions, those outside Grill come first. Pool runs don’t use up an attempt.`,
+    unlockedNote: '9.0 Trivial is unlocked. You can practise anytime.',
     lead: (n: number) =>
       `A short timed test: ${n} questions, none of them easy. Pass it and 9.0 Trivial unlocks.`,
     rulesTitle: 'How it works',
@@ -637,7 +658,7 @@ const en: Strings = {
     rulePass: (mark: number, total: number) =>
       `Get ${mark} of the ${total} right to pass. At the end you only see PASS or FAIL.`,
     ruleChances: (n: number) =>
-      `You get ${n} attempts, each with different questions. Only a submitted paper uses one up — abandoning or refreshing midway does not.`,
+      `You get ${n} attempts at the formal test, each with different questions. Only a submitted paper uses one up — abandoning or refreshing midway does not.`,
     ruleUnlock:
       'Passing unlocks 9.0 Trivial. It is one of two routes, alongside answering 365 questions — either one is enough.',
     start: 'Start the 7.5+ Diagnostic',
@@ -655,7 +676,7 @@ const en: Strings = {
     unavailable: 'The diagnostic bank is not ready yet',
     orPractice: 'You can also keep practising — 365 questions unlocks it too',
     grillBound: (n: number) => `${n} questions bound`,
-    paper: (n: number) => `Paper ${n}`,
+    paper: (n: number) => (n > 0 ? `Paper ${n}` : 'Pool Run'),
     abandon: 'Abandon',
     abandonConfirm: 'Abandon this diagnostic? It will not count as an attempt.',
     abandonNote: 'The clock keeps running.',

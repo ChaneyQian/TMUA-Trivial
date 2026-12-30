@@ -871,6 +871,8 @@
 /* 进度入口：提示行上方的一条统计条 */
 .progressRow {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   justify-content: center;
   width: min(var(--deck-w), 100%);
   margin: 0.9rem auto 0;
@@ -894,7 +896,7 @@
 
 .progressBtn:hover {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--text);
 }
 
 .progressBtn:active {
