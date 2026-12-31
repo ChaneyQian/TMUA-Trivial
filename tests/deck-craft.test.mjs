@@ -9,8 +9,9 @@ import {
   COVER_VIEWBOX,
   grillHeatLevel,
 } from '../src/components/deck/craftGeometry.ts';
-import { ZONE_IDS } from '../src/components/deck/zones.ts';
+import { coverVariant, ZONE_IDS, ZONES } from '../src/components/deck/zones.ts';
 import { cascade, declarations, parseRules, stripComments } from './helpers/css-rules.mjs';
+import { code } from './helpers/source.mjs';
 
 const AMBIENT_CSS = 'src/components/ambient/Ambient.module.css';
 const CRAFT_TSX = 'src/components/deck/CardCraft.tsx';
@@ -161,4 +162,50 @@ test('all twelve zone × theme primary quick-start button pairs meet WCAG AA con
       assert.ok(ratio >= 4.5, `${theme} ${zone} CTA contrast ${ratio.toFixed(2)}:1 < 4.5:1`);
     }
   }
+});
+
+test('mobile touch devices ship 640w/960w covers, shed offscreen masks and kenBurns, and gate lens geometry', () => {
+  // 4 张物理封面各带 640w / 960w 轻图并真实落盘；05 密卷保留渐变兜底不发多余 404
+  assert.equal(coverVariant('classic.jpg', 640), 'classic-640.jpg');
+  for (const zone of ZONES) {
+    if (zone.id === 'sealed') {
+      assert.equal(zone.coverWidths, undefined, 'sealed keeps its CSS gradient fallback without extra cover sources');
+      continue;
+    }
+    assert.deepEqual(zone.coverWidths, [640, 960], `${zone.id} needs 640w/960w variants`);
+    for (const w of zone.coverWidths) {
+      const file = `public/cards/${coverVariant(zone.cover, w)}`;
+      assert.equal(fs.existsSync(file), true, `missing mobile cover variant ${file}`);
+    }
+  }
+
+  // 触屏端（hover: none）：隐藏 5 张卡的 SVG 箔金蒙版、停用 kenBurns、去背景径向蒙版、收短光晕淡变
+  const craftCss = stripComments(fs.readFileSync(CRAFT_CSS, 'utf8'));
+  const deckCss = stripComments(fs.readFileSync(DECK_CSS, 'utf8'));
+  const ambientCss = stripComments(fs.readFileSync(AMBIENT_CSS, 'utf8'));
+  assert.equal(cascade(craftCss, '.foilGroup', { media: '(hover: none)' }).display, 'none');
+  assert.equal(cascade(deckCss, '.slotFront .cover', { media: '(hover: none)' }).animation, 'none');
+  assert.equal(cascade(ambientCss, '.grid', { media: '(hover: none)' })['mask-image'], 'none');
+  assert.equal(cascade(ambientCss, '.field', { media: '(hover: none)' })['mask-image'], 'none');
+  assert.equal(cascade(ambientCss, '.field', { media: '(hover: none)' }).transition, 'none');
+  assert.match(cascade(ambientCss, '.glow', { media: '(hover: none)' }).transition ?? '', /opacity 200ms/);
+
+  // 透镜矢量用 useSyncExternalStore 按精确指针门控，触屏与 SSR 不挂隐藏 SVG
+  const ambientTsx = fs.readFileSync('src/components/ambient/AmbientBackdrop.tsx', 'utf8');
+  assert.match(ambientTsx, /useSyncExternalStore\(/);
+  assert.match(ambientTsx, /\{showLensField && \(/);
+
+  // 样式隔离：@property --drag 不继承（写到 5 张 .card 只重算 5 节点而非 340+ 子树），
+  // .card / .face 声明 contain，--front-tint 只挂 .dots 不挂 .deck，触屏切断 --lit-* 对根层 --tint 的级联
+  const globalsCss = stripComments(fs.readFileSync('src/app/globals.css', 'utf8'));
+  assert.match(globalsCss, /@property --drag\s*\{[\s\S]*?inherits:\s*false;/);
+  assert.equal(cascade(deckCss, '.card').contain, 'layout style');
+  assert.equal(cascade(deckCss, '.face').contain, 'layout style paint');
+  const deckTsx = code(fs.readFileSync('src/components/deck/CardDeck.tsx', 'utf8'));
+  const dotsAt = deckTsx.indexOf('className={styles.dots}');
+  assert.ok(dotsAt > 0 && deckTsx.indexOf("'--front-tint'", dotsAt) > dotsAt, '--front-tint 应只挂在 .dots 上');
+  assert.equal(deckTsx.slice(0, dotsAt).includes('--front-tint'), false, '--front-tint 不得挂在 .deck 根节点');
+  const touchBackdrop = cascade(ambientCss, '.backdrop', { media: '(hover: none)' });
+  assert.equal(touchBackdrop['--lit-minor'], 'transparent');
+  assert.equal(touchBackdrop['--field-lit-primary'], 'transparent');
 });

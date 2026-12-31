@@ -1969,3 +1969,20 @@ Mock「Answers are marked when the exam ends. The countdown keeps running while 
   - 卡面下半区接入五区真实数据微件 `CardSpecimen`（Classic 比例尺进度、Grill 5 档锻炉温度计、Trivial 单行诊断次数/解锁完成度、Board 编目卡条、Sealed 档案铭牌），缺数据或 `sealed.phase === null` 时不臆造状态、非前牌加 `aria-hidden`，320px 极窄屏自动降档让位完整 CTA 与焦点环。
 - **卡到桌面的空间连续性（`ExamApp.tsx` + `Exam.module.css` + `Grill.module.css` + `Diagnostic.module.css`）**：将 `SealedGate` 顶边 3px 区色细线语言统一扩展至 `SetupPanel`、`GrillPanel` 与 `DiagnosticIntro`，由 `.panelLayer` 下发 `--panel-tint` / `--panel-tint2`。
 - **交叉对齐与验证**：经 `codex-bridge` 独立只读评审对齐并全部闭环修复；新增 `tests/deck-craft.test.mjs`，全仓 `npm run build`、`npm test`（515 / 515）、无头 Chrome 42 项五区/三主题/倾斜/320px&375px 双语零溢出校验 + 8 项 Diagnostic 端到端 + 25 项迷你工牌回归全绿。
+
+## 34. 移动端切卡防屏闪与帧率优化（P0+P1 与样式重算风暴根治）〔已交付 · 2026-12-31〕
+
+- **根因诊断（Astra 方案对齐 + Chrome CDP Timeline 实测）**：
+  1. **松手交接闪帧与快划硬切**：过阈值 `touchend` 原先在 React 槽位提交前即同步清除 `--drag` 与 `.dragging`，在慢帧下旧槽位先跳回 0 闪一帧再切新槽位；连续快划在 350ms 转牌补间未走完时挂上 `.dragging`（`transition: none`）又会把 5 张半途中的卡片瞬间拍回终点；
+  2. **继承自定义属性触发 347 节点样式风暴（实测主瓶颈）**：`--drag` 原写于 `.stack` 根节点，每帧 `touchmove` 使卡内 347 个 SVG/微件子节点全量重算样式（4× CPU 节流下每帧 `UpdateLayoutTree` 达 `86–115ms`）；`.hit` 按压态切类紧接 `.viewport` 读 `offsetWidth` 触发强制同步布局；`--front-tint` 挂在 `.deck` 与 `--lit-*` 挂在 `.backdrop` 在每次换区时向 350+ / 270+ 后代级联失效；
+  3. **主线程重复全表扫描**：`ExamApp` 每次切换 `frontZone` 都在渲染体中无缓存重跑 3× `validCompletedCount`、全量索引分组及计数（3,118 题）；
+  4. **移动端 3× DPR 离屏合成与大图解码**：5 张卡内联 SVG `<mask>` 箔金层、背景 `.grid`/`.field` 径向 `mask-image` + 900ms 双整屏矢量交叉淡变、前牌 900ms `kenBurns` 升降合成层动画，以及 3× DPR 下加载 1536px 原图封面（单张解码 ~6.3 MiB）。
+- **核心改动（桌面端 A+B 视觉效果零降级，触屏降载严守 `@media (hover: none)`）**：
+  - **原子手势交接与帧合并（`CardDeck.tsx` + `globals.css` + `Deck.module.css`）**：`trackDrag` 改走 `requestAnimationFrame` 帧合并；`src/app/globals.css` 注册 `@property --drag { syntax: '<length>'; inherits: false; initial-value: 0px; }` 并将 `--drag` 直接读写于 5 张 `.card` 节点，消除 347 节点继承重算；过阈值松手经 `armTurnHandoff()`（80ms 有界兜底）保留末帧位移至 `useLayoutEffect([front])` 与新槽位同帧原子清除；`onTouchStart` 在挂起交接时先完整 `clearDrag()`，并在 `TURN_MS` 未走完时借 `settled()` 拒接新横滑（纵向滚动照常交浏览器）；`ResizeObserver` 缓存卡宽（缺失时不缓存，回落按次实测 `offsetWidth`）；`--front-tint` 下沉至 `.dots`；`.card` 增 `contain: layout style`、`.face` 增 `contain: layout style paint`。
+  - **主线程计算缓存（`ExamApp.tsx` + `AmbientBackdrop.tsx` + `CardCraft.tsx` + `spotlight.ts`）**：`ExamApp` 将 `completedCount`/`unlockProgress`/`hiddenUnlocked`、`scopedIndex`/`zoneCounts`/`bankChoices`、`activeIndex`/`poolCounts`、各区徽章计数及 `totalPool`/`logicCov`/`recordOverview`/`practiceStats` 全部收进精确依赖的 `useMemo`；`FieldGeometry` 与 `CoverParallax` 包 `memo`；`AmbientBackdrop` 透镜内 `.lensField` 改为 `useSyncExternalStore(subscribeSpotlightMedia, getSpotlightMediaSnapshot, () => false)` 按精确指针门控，触屏与 SSR 零挂载。
+  - **触屏 GPU 离屏降载（`Ambient.module.css` + `Deck.module.css` + `CardCraft.module.css`）**：`@media (hover: none)` 下隐藏 `.foilGroup`（免 5 组 SVG `<mask>` 离屏渲染）、关闭 `.slotFront .cover` `kenBurns` 并收轻 `.tilt::before` 阴影模糊半径、移除 `.grid`/`.field` 径向 `mask-image` 并切断 `.backdrop` `--lit-*`/`--field-lit-*` 动态 `--tint` 级联、取消 `.field`/`.grid` 900ms/700ms 过渡并将 `.glow` 淡变收短至 `200ms`。
+  - **移动端轻量化封面管线（`scripts/build-cards.mjs` + `public/cards/*-{640,960}.jpg` + `zones.ts` + `CardDeck.tsx`）**：为 4 张物理封面预生成 `640w`（4 张合计 `123.6 KB`，单张解码显存 ~`1.04 MiB`）与 `960w` 渐进式 JPEG，`CardDeck` 使用 `<picture className={styles.coverPicture}>` 按媒体查询在手机 3× DPR 下强制选 `640w`、全量 `loading="eager"` 防切卡解码闪白；`05 密卷` 不设 `coverWidths` 保持零 404 渐变兜底。
+- **Astra（`codex-bridge`）交叉审查与实测**：
+  - 经 Astra 两轮只读交叉审查，检出并闭环回修 2 项必改（挂起交接被新触摸打断时未清空 `--drag`/`.dragging`；350ms 转牌补间内快划触发 `.dragging` 硬切）及 1 项 `ResizeObserver` 降级保护，获最终 **SIGN-OFF**；
+  - 扩充 `tests/swipe.test.mjs`、`tests/deck.test.mjs`、`tests/deck-craft.test.mjs`，全仓 `npm run build` 与 `npm test` **516 / 516 全绿**；
+  - Chrome 4× CPU 节流（375×812 @ 3× DPR、`hover: none`、`pointer: coarse`）实测：单帧跟手 `UpdateLayoutTree` 从 **347 节点 / ~100ms** 降至 **27 节点 / ~9ms**（提速 ~10×）；连续 5 次正向 + 80ms 急划拦截（`midTurnDragging: false`）+ 反向 + 回弹全程帧耗时 **`p50: 16.6ms` / `p90: 33.2ms`（原 `116.7ms`，-72%）/ `p95: 41.8ms`（原 `154.7ms`，-73%）/ `over50` 帧数由 44 降至 13（-70%）**，确认 3× DPR 加载 `640w` 封面、无残留 `--drag` 或类名；42 项桌面/移动端视觉校验、8 项 Diagnostic 端到端与 25 项迷你工牌回归全绿。

@@ -278,20 +278,31 @@ test('committing a turn carries on from where the finger let go: the drag is cle
   assert.match(timer.args, /SNAP_MS/, '定时器的时长要读 SNAP_MS');
   assert.match(timer.args, /classList\.remove\(styles\.releasing\)/);
 
-  // 过阈值：snap 为假（不挂回弹），且复位写在转牌之前的同一拍里——
-  // 浏览器只算一次样式，转牌的补间起点就是手指松开时的位移，不会先跳回零
-  const [clearCall] = calls(end, clear);
-  assert.ok(clearCall, 'onTouchEnd 要走收手复位');
-  assert.match(clearCall.args, /snap: !\w+/, '过阈值的那一次不许挂回弹');
-  const turnAt = end.indexOf('onFront(stepZone(front,');
-  assert.ok(turnAt > clearCall.at, '复位要写在转牌之前（同一拍清干净，类名不留到下一次渲染）');
-  // 方向不变：往左甩下一张上前，往右甩上一张
-  assert.match(end.slice(turnAt), /^onFront\(stepZone\(front, \w+ < 0 \? 1 : -1\)\)/);
-  // 转牌那一下不许另排 rAF / 定时器把位移挪到下一帧（那才会出现「先跳回零再滑」）
+  // 没过阈值：直接清位移并按是否真横滑过决定是否挂回弹，绝不调 onFront；
+  // 过阈值：保留已绘位移直到新 front 提交前的 useLayoutEffect 原子清掉（并挂有界兜底防外层拒切），
+  // 随后同步调 onFront，避免慢帧下旧槽位先弹回 0 闪一帧再跳新槽位
+  const notTurnIf = end.indexOf('if (!turn) {');
+  assert.ok(notTurnIf >= 0, 'onTouchEnd 要明确区分没过阈值与过阈值两支');
+  const notTurnEnd = end.indexOf('return;', notTurnIf);
+  const notTurnBranch = end.slice(notTurnIf, notTurnEnd);
+  const [clearCall] = calls(notTurnBranch, clear);
+  assert.ok(clearCall, '没过阈值的一支要走收手复位');
+  assert.match(clearCall.args, /axis === 'x'/, '只有真横滑过的那次松手才回弹');
+  const turnBranch = end.slice(notTurnEnd);
+  assert.equal(calls(turnBranch, clear).length, 0, '过阈值松手时不得在 React 提交前提前清 --drag');
+  const turnAt = turnBranch.indexOf('onFront(stepZone(front,');
+  assert.ok(turnAt > 0, '过阈值要同步触发 onFront 转牌');
+  assert.match(turnBranch.slice(turnAt), /^onFront\(stepZone\(front, \w+ < 0 \? 1 : -1\)\)/);
+  // 过阈值分支内先武装有界交接兜底（且清掉挂起的 rAF，不强制补写未绘位移），再同步调 onFront
+  const handoffFn = fnWith('handoffTimerRef.current = window.setTimeout');
+  const [handoffCall] = calls(turnBranch, handoffFn[0]);
+  assert.ok(handoffCall && handoffCall.at < turnAt, '过阈值要在 onFront 之前武装有界兜底并停掉挂起帧');
   assert.doesNotMatch(end, /requestAnimationFrame|setTimeout/);
 
-  // 没横滑过（纵向滚动、或压根没出死区）：不挂回弹，位移本来就是零
-  assert.match(clearCall.args, /axis === 'x'/, '只有真横滑过的那次松手才回弹');
+  // 新 front 提交前同一拍（useLayoutEffect([front])）原子清掉交接中的 --drag / .dragging / 兜底计时器
+  const frontLayout = effects(deck, 'useLayoutEffect').find((e) => e.deps?.length === 1 && e.deps[0] === 'front');
+  assert.ok(frontLayout, '找不到提交前清理交接的 useLayoutEffect([front])');
+  assert.ok(calls(frontLayout.body, clear).some((c) => c.args === ''), 'front 变更提交前要无回弹清掉 --drag');
 
   // 手势被系统收走（来电）：直接复位，不弹
   const cancel = fnBody(namedFn(deck, 'onTouchCancel'));
@@ -309,20 +320,36 @@ test('committing a turn carries on from where the finger let go: the drag is cle
   assert.ok(setterName, '找不到按压态的开关');
   assert.match(many, new RegExp(`${setterName}\\(false\\)`), '多指那一支该撤掉按压态');
 
+  // 若上一次外层拒切留着挂起交接，新落指须直接 clearDrag() 复位，不得只取消定时器导致牌面永久偏移；
+  // 且转牌补间（TURN_MS）未走完时拒绝接管新横滑，避免 .dragging 的 transition: none 在半途硬切闪屏
+  const afterMany = start.slice(many.length);
+  assert.match(afterMany, new RegExp(`if \\(handoffTimerRef\\.current\\) ${clear}\\(\\);`), '挂起交接被新触摸打断时要完整清位');
+  assert.match(afterMany, /if \(!settled\(\)\) \{\s*touchRef\.current = null;\s*return;\s*\}/, '转牌补间未结束时不接新横滑');
+
+  // ResizeObserver 缺失时不写 cardWRef 缓存，确保横竖屏切换后仍按实测宽度走
+  const resizeEff = effects(deck).find((e) => /ResizeObserver/.test(e.body));
+  assert.ok(resizeEff, '找不到维护卡宽缓存的 ResizeObserver effect');
+  assert.ok(
+    resizeEff.body.indexOf("typeof ResizeObserver === 'undefined'") < resizeEff.body.indexOf('cardWRef.current ='),
+    '缺少 ResizeObserver 时应提前返回而不缓存旧卡宽',
+  );
+
   // 键盘转牌也走同一条复位，且不带回弹——键盘与点击的补间一点不受这批改动影响
   const [rotateClear] = calls(fnBody(namedFn(deck, 'rotate')), clear);
   assert.ok(rotateClear && rotateClear.args === '', '键盘 ←→ 转牌不该挂回弹');
 
-  // 卸载时把悬着的定时器清掉（它会去碰已经摘掉的节点）
+  // 卸载时把悬着的定时器与挂起的 rAF 全部清掉（它们会去碰已经摘掉的节点）
   const teardown = effects(deck).find((e) => e.deps?.length === 0 && /clearTimeout/.test(e.body));
   assert.ok(teardown, '缺一个卸载时清定时器的 effect');
+  assert.match(teardown.body, /cancelAnimationFrame/, '卸载时要一并取消挂起的跟手帧');
 });
 
 test('the drag is damped before it reaches the node, and still never costs a React render', () => {
   const move = fnBody(namedFn(deck, 'onTouchMove'));
 
-  // 位移写进节点的那一步
+  // 位移写进节点的那一步：rAF 合并写入，一帧最多写一次
   const [track, trackBody] = fnWith("setProperty('--drag'");
+  assert.match(trackBody, /requestAnimationFrame\(/, '跟手写 --drag 要走 rAF 合并');
   assert.match(trackBody, /setProperty\('--drag', `\$\{\w+\}px`\)/);
   assert.match(trackBody, /classList\.add\(styles\.dragging\)/);
 

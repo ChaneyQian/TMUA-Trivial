@@ -204,6 +204,8 @@
   position: absolute;
   inset: 0;
   border-radius: 16px;
+  /* 限制每张卡的布局与样式失效边界（不加 paint，保留 .tilt::before 外扩光晕与 3D 倾斜溢出） */
+  contain: layout style;
   /* 景深挂在槽位层，.tilt 只转角度（transform 里不写 perspective()：
      回弹的过冲会把 perspective() 外推成负距离） */
   perspective: 900px;
@@ -384,6 +386,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* .face 本身已绝对定位铺满并 overflow: hidden，隔离其内部布局、样式与绘制不外溢到牌堆 */
+  contain: layout style paint;
   border: 1px solid var(--border);
   border-radius: inherit;
   background: var(--surface);
@@ -709,6 +713,15 @@
    （P10 的 05 密卷卡还没出图时实测）。所以 img 自己也继承 .coverBox 的渐变当底色，再用 ::after 盖一层同样的渐变：
    替换元素加载成功时伪元素根本不渲染、照片盖住自己的底色；加载失败时 img 退化成普通盒子，::after 才画出来，
    把破图图标整块盖住。纯 CSS，首帧（水合之前）就生效，不需要 onError、不需要组件状态 */
+.coverPicture {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background-image: inherit;
+  background-position: center;
+  background-size: cover;
+}
+
 .cover {
   position: absolute;
   inset: 0;
@@ -1262,6 +1275,28 @@
 
 .dotOn {
   opacity: 1;
+}
+
+/* 触屏降载（桌面端 kenBurns 与完整区色投影原样保留）：
+   - 关掉切到前位后 900ms 的封面 kenBurns 升降合成层动画，消除切牌后圆角闪抖；
+   - 收轻 .tilt::before 的大模糊区色光晕半径，降低窄屏重叠卡片的像素过绘制 */
+@media (hover: none) {
+  .slotFront .cover {
+    animation: none;
+  }
+
+  .tilt::before {
+    box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--tint) 48%, transparent);
+  }
+
+  :global([data-theme='dark']) .tilt::before {
+    box-shadow: 0 12px 26px -8px color-mix(in srgb, var(--tint) 60%, transparent);
+  }
+
+  :global([data-theme='sepia']) .tilt::before {
+    box-shadow: 0 10px 22px -10px
+      color-mix(in srgb, color-mix(in srgb, var(--tint) 40%, #8b5e2f) 26%, transparent);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

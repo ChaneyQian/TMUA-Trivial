@@ -7,7 +7,7 @@
 // 全部卡面数据来自 zones.ts，这里不写单卡分支——卡的张数也一样，
 // 槽位是按环形位次算出来的，加一张卡不需要动这个组件。
 
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { useCardTilt } from '@/components/fx/useCardTilt';
 import BusySpinner from '@/components/setup/BusySpinner';
 import { playIntro } from '@/lib/intro';
@@ -17,7 +17,7 @@ import { CardSpecimen, CoverParallax, type DeckSpecimens } from './CardCraft';
 import styles from './Deck.module.css';
 import { SNAP_MS, dragOffset, lockAxis, shouldTurn, type Axis } from './swipe';
 import { TURN_MS, acceptsActivation, activationSource, type ActivationSource } from './turnGuard';
-import { ZONES, ringOffset, slotForOffset, stepZone, zoneById, type SlotName, type ZoneId } from './zones';
+import { ZONES, coverVariant, ringOffset, slotForOffset, stepZone, zoneById, type SlotName, type ZoneId } from './zones';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
@@ -132,47 +132,30 @@ export default function CardDeck({
   );
   /** 回弹类名的撤除定时器；一次松手最多排一个 */
   const snapRef = useRef(0);
+  /** 跟手写 --drag 的帧合并：高刷屏一帧最多写一次 */
+  const dragFrameRef = useRef(0);
+  const dragPxRef = useRef(0);
+  /** 缓存 .stack 布局宽（ResizeObserver 维护），避免 touchstart 紧跟按压态切类触发强制同步回流 */
+  const cardWRef = useRef(0);
+  /** 过阈值松手后的原子交接兜底：正常在 useLayoutEffect([front]) 里同帧摘掉，若外层拒切则兜底复位 */
+  const handoffTimerRef = useRef(0);
   // 前牌随鼠标轻微倾斜（见 components/fx/useCardTilt）。ref 只挂在前牌的外层上：
   // 转牌时 React 把它从旧前牌摘下（那张就地回正）、挂到新前牌上，后牌永远不倾斜。
   // deck 退场的 280ms 里停用，展开动画期间牌面不再跟手
   const tiltRef = useCardTilt<HTMLDivElement>({ enabled: !leaving });
 
-  // 转牌守卫（./turnGuard）：记下最近一次转牌的时刻，之后 TURN_MS 内指针在卡上的点击一律不认
-  // （命中层上键盘按的照常，见下）。前牌不论因何而变（点侧牌、键盘、横滑、页签换区、解锁自动转位），
-  // 牌都要滑 TURN_MS，所以在 front 变了之后统一记一笔；点侧牌那条路在点击当下就先记上，不等这次渲染
-  const turnedAtRef = useRef(Number.NEGATIVE_INFINITY);
-  const shownFrontRef = useRef(front);
-  useEffect(() => {
-    if (shownFrontRef.current === front) return;
-    shownFrontRef.current = front;
-    turnedAtRef.current = performance.now();
-    // 顺手把回弹摘掉：前牌一变就是在转牌，这一下该走槽位自己那条 var(--turn-ms)，
-    // 不该套着上一次松手的时长与过冲。现在三条路都走不到这里（touchend 过阈值传的就是
-    // snap: false，键盘与点牌走的是不带 snap 的复位），纯属防御——
-    // 以后多一条改前牌的路（解锁自动转位、页签换区）也不会在回弹窗口里撞上（交叉审查 2026-11-19）
-    if (stackRef.current) clearSnap(stackRef.current);
-  }, [front]);
-  const settled = (source?: ActivationSource) => acceptsActivation(turnedAtRef.current, performance.now(), { source });
+  const cancelDragFrame = () => {
+    if (dragFrameRef.current) {
+      window.cancelAnimationFrame(dragFrameRef.current);
+      dragFrameRef.current = 0;
+    }
+  };
 
-  useEffect(() => {
-    if (autoFocus) viewportRef.current?.focus();
-  }, [autoFocus]);
-
-  /**
-   * 跟手位移直接写进节点，不走 state：touchmove 的频率等于屏幕刷新率，
-   * 每帧 setState 就是每帧重渲染全部卡面与封面。位移进 --drag，五个槽位各按自己的
-   * 景深系数读它（见 Deck.module.css 的 --drag-side / --drag-back），
-   * 所以视差也不花一次重渲染。
-   */
-  const trackDrag = (px: number) => {
-    const node = stackRef.current;
-    if (!node) return;
-    // 上一次松手的回弹还没走完就又被抓住：撤掉回弹，位移交还手指。
-    // 先看定时器再动类名——有定时器排着 ⟺ .releasing 挂着（两者只在 clearSnap 里一起动），
-    // 跟手是逐帧的，不必每帧都去碰一次 class（交叉审查 2026-11-19）
-    if (snapRef.current) clearSnap(node);
-    node.classList.add(styles.dragging);
-    node.style.setProperty('--drag', `${px}px`);
+  const cancelHandoff = () => {
+    if (handoffTimerRef.current) {
+      window.clearTimeout(handoffTimerRef.current);
+      handoffTimerRef.current = 0;
+    }
   };
 
   /** 撤掉回弹类名与它的定时器（幂等） */
@@ -186,15 +169,19 @@ export default function CardDeck({
 
   /**
    * 收手复位。snap=true 时挂上 .releasing，让位移带一点过冲地弹回零（没过阈值的那次松手）；
-   * snap=false 直接把位移与类名清干净——转牌那一下走的是槽位自己那条 var(--turn-ms) 的过渡，
-   * 起点就是手指松开时的位移（同一拍里清位移、换槽位，浏览器只算一次样式，牌不会先跳回零再滑）。
+   * snap=false 直接把位移与类名清干净——过阈值转牌时在 useLayoutEffect([front]) 里与新槽位同帧清，
+   * 浏览器只算一次样式，牌不会在旧槽位先跳回零闪一帧再滑。
    * 回弹类名只在这次松手期间挂着：键盘 ←→ 与点牌转牌的补间一点不受影响
    */
   const clearDrag = ({ snap = false } = {}) => {
+    cancelDragFrame();
+    cancelHandoff();
     const node = stackRef.current;
     if (!node) return;
     clearSnap(node);
-    node.style.removeProperty('--drag');
+    for (const card of node.children) {
+      (card as HTMLElement).style.removeProperty('--drag');
+    }
     node.classList.remove(styles.dragging);
     if (!snap) return;
     node.classList.add(styles.releasing);
@@ -205,6 +192,56 @@ export default function CardDeck({
     }, SNAP_MS + 60);
   };
 
+  /** 过阈值松手：保留当前已绘位移与 .dragging 等 React commit 新槽位；若外层未改 front 则有界兜底复位 */
+  const armTurnHandoff = () => {
+    cancelDragFrame();
+    cancelHandoff();
+    handoffTimerRef.current = window.setTimeout(() => {
+      handoffTimerRef.current = 0;
+      clearDrag();
+    }, 80);
+  };
+
+  // 转牌守卫（./turnGuard）：记下最近一次转牌的时刻，之后 TURN_MS 内指针在卡上的点击一律不认
+  // （命中层上键盘按的照常，见下）。前牌不论因何而变（点侧牌、键盘、横滑、页签换区、解锁自动转位），
+  // 牌都要滑 TURN_MS，所以在 front 变了之后于提交前同一拍（useLayoutEffect）统一记一笔并原子清掉
+  // 交接中的 --drag / .dragging / .releasing，绝不出现松手后旧槽位先弹回 0 闪一帧再切牌。
+  const turnedAtRef = useRef(Number.NEGATIVE_INFINITY);
+  const shownFrontRef = useRef(front);
+  useLayoutEffect(() => {
+    if (shownFrontRef.current === front) return;
+    shownFrontRef.current = front;
+    turnedAtRef.current = performance.now();
+    clearDrag();
+  }, [front]);
+  const settled = (source?: ActivationSource) => acceptsActivation(turnedAtRef.current, performance.now(), { source });
+
+  useEffect(() => {
+    if (autoFocus) viewportRef.current?.focus();
+  }, [autoFocus]);
+
+  /**
+   * 跟手位移直接写到 5 张 .card 节点上、走 rAF 合并（一帧最多写一次），不走 state：
+   * 配合 globals.css 的 @property --drag (inherits: false)，写 --drag 只重算 5 张 .card，
+   * 绝不把卡内 340+ 个 SVG/微件子节点拖进样式重算；五个槽位各按自己的景深系数读它
+   * （见 Deck.module.css 的 --drag-side / --drag-back），高刷触屏跟手与视差既不触发重渲染也无样式风暴。
+   */
+  const trackDrag = (px: number) => {
+    dragPxRef.current = px;
+    if (dragFrameRef.current) return;
+    dragFrameRef.current = window.requestAnimationFrame(() => {
+      dragFrameRef.current = 0;
+      const node = stackRef.current;
+      if (!node) return;
+      if (snapRef.current) clearSnap(node);
+      const next = dragPxRef.current;
+      node.classList.add(styles.dragging);
+      for (const card of node.children) {
+        (card as HTMLElement).style.setProperty('--drag', `${next}px`);
+      }
+    });
+  };
+
   /**
    * 触屏按压态：手指按在前牌上时整牌轻轻下沉一点（只在 (hover: none) 的设备上，见 Deck.module.css）。
    * 和鼠标倾斜不打架——useCardTilt 只认精确指针，触屏上压根不挂
@@ -213,13 +250,29 @@ export default function CardDeck({
     stackRef.current?.classList.toggle(styles.pressing, on);
   };
 
-  // 卸载时别留下悬着的定时器（它会去碰已经摘掉的节点）
+  // 卸载时别留下悬着的定时器或帧回调（它会去碰已经摘掉的节点）
   useEffect(
     () => () => {
       if (snapRef.current) window.clearTimeout(snapRef.current);
+      if (dragFrameRef.current) window.cancelAnimationFrame(dragFrameRef.current);
+      if (handoffTimerRef.current) window.clearTimeout(handoffTimerRef.current);
     },
     [],
   );
+
+  // 维护卡宽缓存：只在实际尺寸变化时量一次，touchstart 里直接读缓存、不因前序按压态切类触发强制同步布局；
+  // 缺少 ResizeObserver 时不缓存，免得横竖屏切换后一直读到旧宽
+  useEffect(() => {
+    const node = stackRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      cardWRef.current = node.offsetWidth;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   const rotate = (dir: number) => {
     clearDrag();
@@ -266,15 +319,22 @@ export default function CardDeck({
       clearDrag();
       return;
     }
+    if (handoffTimerRef.current) clearDrag();
+    // 转牌补间（TURN_MS）未走完时不接新横滑：否则 .dragging 的 transition: none 会把半途中的 5 张牌
+    // 瞬间拍回终点造成闪跳；纵向页面滚动由 .viewport 的 touch-action: pan-y 照常交给浏览器
+    if (!settled()) {
+      touchRef.current = null;
+      return;
+    }
     const t = e.touches[0];
     touchRef.current = {
       x: t.clientX,
       y: t.clientY,
       t: e.timeStamp,
       axis: 'none',
-      // 要的是布局宽（--card-w 本身），不是补间中的缩放后尺寸，所以读 offsetWidth
-      // 而不是去量包围盒；一次手势只量这一下，跟手期间不再读布局
-      cardW: stackRef.current?.offsetWidth ?? 0,
+      // 优先读 ResizeObserver 缓存的布局宽（--card-w 本身），未就绪时才退回读 offsetWidth；
+      // 避免紧跟 .hit 按压态切类后在 touchstart 内触发强制同步布局，跟手期间更不再读布局
+      cardW: cardWRef.current || (stackRef.current?.offsetWidth ?? 0),
     };
   };
 
@@ -301,11 +361,14 @@ export default function CardDeck({
     const t = e.changedTouches[0];
     const dx = start && t ? t.clientX - start.x : 0;
     const turn = !!start && start.axis === 'x' && !!t && shouldTurn(dx, e.timeStamp - start.t);
-    // 先复位再转牌：类名是手写上去的，React 那边不知道，
-    // 让它在下一次渲染之前清干净，免得留在 DOM 上。
-    // 没过阈值的那次松手改挂 .releasing：位移带一点过冲地弹回零，像橡皮筋
-    clearDrag({ snap: !turn && !!start && start.axis === 'x' });
-    if (!turn) return;
+    if (!turn) {
+      // 没过阈值的横滑松手挂 .releasing 橡皮筋弹回；纵滑 / 点击直接复位
+      clearDrag({ snap: !!start && start.axis === 'x' });
+      return;
+    }
+    // 过阈值转牌：保留最后已绘位移直到新 front 提交前的 useLayoutEffect 原子清除，
+    // 避免慢帧下旧槽位先弹回 0 闪一帧再跳新槽位
+    armTurnHandoff();
     onFront(stepZone(front, dx < 0 ? 1 : -1));
   };
 
@@ -338,7 +401,6 @@ export default function CardDeck({
         {
           '--turn-ms': `${TURN_MS}ms`,
           '--snap-ms': `${SNAP_MS}ms`,
-          '--front-tint': frontZone.tint,
         } as CSSProperties
       }
     >
@@ -389,15 +451,30 @@ export default function CardDeck({
                     {/* 用 backgroundImage 而不是 background 简写：简写会把样式表里的
                         background-size: cover 一并重置掉 */}
                     <div className={styles.coverBox} style={{ backgroundImage: zone.grad }}>
-                      {/* 图缺失时 alt="" 的 img 不渲染任何东西，底下的渐变直接透出 */}
-                      <img
-                        className={styles.cover}
-                        src={`${BASE_PATH}/cards/${zone.cover}`}
-                        alt=""
-                        fetchPriority={isFront ? 'high' : 'auto'}
-                        loading={isFront ? 'eager' : 'lazy'}
-                        decoding="async"
-                      />
+                      {/* 移动端 3× DPR 下强制选 640w 轻图（~1 MiB 解码），全量 eager 避免转牌瞬时解码闪白；
+                          缺图（05 密卷）不输出 <source>，仍直接透出底层渐变兜底 */}
+                      <picture className={styles.coverPicture}>
+                        {zone.coverWidths && (
+                          <>
+                            <source
+                              media="(max-width: 639px)"
+                              srcSet={`${BASE_PATH}/cards/${coverVariant(zone.cover, zone.coverWidths[0])}`}
+                            />
+                            <source
+                              media="(max-width: 1279px)"
+                              srcSet={`${BASE_PATH}/cards/${coverVariant(zone.cover, zone.coverWidths[1])}`}
+                            />
+                          </>
+                        )}
+                        <img
+                          className={styles.cover}
+                          src={`${BASE_PATH}/cards/${zone.cover}`}
+                          alt=""
+                          fetchPriority={isFront ? 'high' : 'auto'}
+                          loading="eager"
+                          decoding="async"
+                        />
+                      </picture>
                       <CoverParallax zone={zone.id} locked={locked[zone.id]} />
                       {/* 跟手高光：只照封面图。.coverBox 里只放图和光，不放字 */}
                       <span className={styles.glare} aria-hidden="true" />
@@ -593,7 +670,12 @@ export default function CardDeck({
       </div>
 
       <div className={styles.hintRow}>
-        <div className={styles.dots} aria-hidden="true">
+        {/* --front-tint 只供 5 颗指示点读取，挂在 .dots 上而非 .deck 根节点，避免切牌时令整棵牌堆子树重算样式 */}
+        <div
+          className={styles.dots}
+          style={{ '--front-tint': frontZone.tint } as CSSProperties}
+          aria-hidden="true"
+        >
           {ZONES.map((zone) => (
             <span
               key={zone.id}

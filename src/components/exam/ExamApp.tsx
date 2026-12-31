@@ -276,10 +276,15 @@ export default function ExamApp() {
   };
 
   // 这三个数都读整份索引，与开关无关：365 解锁算的是「做过的题」，
-  // 关掉逻辑题只是抽不到新的，已经做过的不该被追认作废
-  const completedCount = index ? validCompletedCount(index, records) : 0;
-  const unlockProgress = index ? hiddenUnlockProgress(index, records) : 0;
-  const hiddenUnlocked = index ? isHiddenModeUnlocked(index, records) : false;
+  // 关掉逻辑题只是抽不到新的，已经做过的不该被追认作废。收进 useMemo，切卡时不重扫 3,118 题。
+  const { completedCount, unlockProgress, hiddenUnlocked } = useMemo(
+    () => ({
+      completedCount: index ? validCompletedCount(index, records) : 0,
+      unlockProgress: index ? hiddenUnlockProgress(index, records) : 0,
+      hiddenUnlocked: index ? isHiddenModeUnlocked(index, records) : false,
+    }),
+    [index, records],
+  );
 
   // ---- 05 密卷（P10，2026-10-08）：开放窗口 + 密码（规则在 lib/sealed）----
   // 「现在」放进 state：静态导出的预渲染没有「现在」，首帧按 null（未知）画，挂载后才定——
@@ -327,9 +332,26 @@ export default function ExamApp() {
         : 'classic';
   // 抽题池分两层收窄：先按题库范围（classic / 9.0 / 密卷），再按逻辑推理开关。
   // 中间那层单独留个名字，因为覆盖率提示要读的正是「开关生效之前」的池子——
-  // 提示说的是这个开关能做什么，不能自己跟着勾选状态变
-  const scopedIndex = indexForLibraryMode(index || [], libraryMode);
-  const activeIndex = indexForLogicReasoning(scopedIndex, logicFilter);
+  // 提示说的是这个开关能做什么，不能自己跟着勾选状态变。
+  // 按实际依赖缓存，横滑切换 frontZone 时避免主线程重复遍历 3,118 题索引。
+  const { scopedIndex, zoneCounts, bankChoices } = useMemo(() => {
+    const scopedIndex = indexForLibraryMode(index || [], libraryMode);
+    const zoneCounts: Record<string, number> = { TMUA: 0, TMUA_MOCK: 0, MAT: 0, SMC: 0, ECAA: 0, AMC: 0 };
+    for (const e of scopedIndex) {
+      if (zoneCounts[e.db] !== undefined) zoneCounts[e.db]++;
+    }
+    const bankChoices: Db[] = [...EXAM_DATABASES.filter((d) => zoneCounts[d] > 0), 'ALL'];
+    return { scopedIndex, zoneCounts, bankChoices };
+  }, [index, libraryMode]);
+
+  const { activeIndex, poolCounts } = useMemo(() => {
+    const activeIndex = indexForLogicReasoning(scopedIndex, logicFilter);
+    const poolCounts: Record<string, number> = { TMUA: 0, TMUA_MOCK: 0, MAT: 0, SMC: 0, ECAA: 0, AMC: 0 };
+    for (const e of activeIndex) {
+      if (poolCounts[e.db] !== undefined) poolCounts[e.db]++;
+    }
+    return { activeIndex, poolCounts };
+  }, [scopedIndex, logicFilter]);
 
   /** 转牌并落盘。写在 setter 里而不是 effect 里，免得首帧把回读结果覆盖掉 */
   const chooseZone = useCallback((id: ZoneId) => {
@@ -498,15 +520,17 @@ export default function ExamApp() {
     window.requestAnimationFrame(() => panelRef.current?.focus());
   };
 
-  // 卡面徽章要的是各区自己的题量，跟当前前位无关，所以两边都单独算一次。
+  // 卡面徽章要的是各区自己的题量，跟当前前位无关，只随 index 算一次。
   // 互斥之后 expandedCount 报的是扩展池本身的题数（不再是「经典 + 扩展」的全集）——
   // 9.0 卡上写 583 题，进去抽到的就是这 583 道，徽章与池子终于是同一件事。
   // 也刻意不过逻辑推理开关：徽章报的是「这个区有多少题」，
   // 跟着一个抽题偏好上下跳会让人以为题库缩水了
-  const classicCount = index ? indexForLibraryMode(index, 'classic').length : 0;
-  const expandedCount = index ? indexForLibraryMode(index, 'hidden').length : 0;
-  // 密卷卡解锁后的徽章：密卷池本身的题数（与 9.0 重叠，与经典互斥）
-  const sealedCount = index ? indexForLibraryMode(index, 'sealed').length : 0;
+  const { classicCount, expandedCount, sealedCount } = useMemo(() => {
+    const classicCount = index ? indexForLibraryMode(index, 'classic').length : 0;
+    const expandedCount = index ? indexForLibraryMode(index, 'hidden').length : 0;
+    const sealedCount = index ? indexForLibraryMode(index, 'sealed').length : 0;
+    return { classicCount, expandedCount, sealedCount };
+  }, [index]);
 
   // 复盘视图能摸到的范围：经典卷 ∪（解锁后的）扩展卷。
   // 「练这类题」的池子和卷面进度墙的分母都读它——两者都是跨区的复盘口径，
@@ -527,27 +551,6 @@ export default function ExamApp() {
     () => (index ? reachableIndex(index, hiddenUnlocked, sealedUnlocked) : []),
     [index, hiddenUnlocked, sealedUnlocked],
   );
-
-  // 两套计数各有各的问题要回答：
-  //   poolCounts 走 activeIndex（题库范围 + 逻辑开关），是按钮上那个「N 题」；
-  //   zoneCounts 只走题库范围，回答「这个区里有没有这个库」。
-  // 分开是因为开关清空某个库时该置灰、不该让按钮整个消失——
-  // 消失了用户就找不到「勾回来能救它」这条路
-  const poolCounts: Record<string, number> = { TMUA: 0, TMUA_MOCK: 0, MAT: 0, SMC: 0, ECAA: 0, AMC: 0 };
-  for (const e of activeIndex) {
-    if (poolCounts[e.db] !== undefined) poolCounts[e.db]++;
-  }
-  const zoneCounts: Record<string, number> = { TMUA: 0, TMUA_MOCK: 0, MAT: 0, SMC: 0, ECAA: 0, AMC: 0 };
-  for (const e of scopedIndex) {
-    if (zoneCounts[e.db] !== undefined) zoneCounts[e.db]++;
-  }
-
-  /**
-   * 这个区的题库按钮。互斥之后两区的库集合不再是包含关系：classic 有
-   * TMUA/MAT/SMC/ECAA，9.0 只有 TMUA_MOCK/MAT。在 9.0 面板上摆一排
-   * 「TMUA 0 题」的灰按钮既难看又误导——一个库在这个区没题就不列出来。
-   */
-  const bankChoices: Db[] = [...EXAM_DATABASES.filter((d) => zoneCounts[d] > 0), 'ALL'];
 
   // ---- 设置 ----
   const [phase, setPhase] = useState<Phase>('setup');
@@ -577,9 +580,7 @@ export default function ExamApp() {
     if (!index || db === 'ALL' || zoneCounts[db] > 0) return;
     const fallback = EXAM_DATABASES.find((d) => zoneCounts[d] > 0);
     setDb(fallback ?? 'ALL');
-    // zoneCounts 每次渲染都是新对象，写进依赖数组等于「每次都跑」；
-    // 它的取值完全由 index + libraryMode 决定，列这三个就是完整依赖
-  }, [index, db, libraryMode]);
+  }, [index, db, zoneCounts]);
 
   // ---- 考试 ----
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
@@ -690,17 +691,23 @@ export default function ExamApp() {
     if (!minutesTouched) setMinutes(defaultMinutes(n));
   };
 
-  const totalPool = index ? availableCountForMode(activeIndex, db, pickMode, records) : 0;
+  const totalPool = useMemo(
+    () => (index ? availableCountForMode(activeIndex, db, pickMode, records) : 0),
+    [index, activeIndex, db, pickMode, records],
+  );
   // 读收窄之前的池子，见 scopedIndex 处的说明。logic 为 0 时整行都不渲染
-  const logicCov = logicCoverage(scopedIndex, db);
-  const recordOverview = overview(records);
+  const logicCov = useMemo(() => logicCoverage(scopedIndex, db), [scopedIndex, db]);
+  const recordOverview = useMemo(() => overview(records), [records]);
   // deck 上那条统计条和进度面板里的数字必须同源，否则会出现
   // 「14 道当前错题」而榜上只列得出 12 条。两个池子各管一件事（见 practiceOverview）：
   // 「已做 N 题」按 365 的口径（countedQids，含 reserved），和充电条是同一个数；
   // 「当前错题」按练习池（practiceQids），和错题榜同源
   const practicePool = useMemo(() => practiceQids(index), [index]);
   const countedPool = useMemo(() => countedQids(index), [index]);
-  const practiceStats = practiceOverview(records, countedPool, practicePool);
+  const practiceStats = useMemo(
+    () => practiceOverview(records, countedPool, practicePool),
+    [records, countedPool, practicePool],
+  );
   // 复烤区卡面的错题数必须与面板里那张榜同源：榜用的是「历史错过（w>0）」，
   // 而 wrongNow 是「最近一次做错」——错过后改对的题仍在榜上，卡面却报 0，
   // 两处会当面打臉。留着 qid 而不只是个数：卡面徽章要和绑定集求并集去重

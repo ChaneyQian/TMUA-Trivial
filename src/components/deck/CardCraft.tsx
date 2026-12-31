@@ -7,7 +7,7 @@
 // 零 React state、零事件监听、零 getBoundingClientRect：全部视差与箔金位移直接读外层
 // useCardTilt 写入的 --glare-x / --glare-y，跟手全程 60fps 零重渲染。
 
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { useLang } from '@/lib/LangContext';
 import type { BankStat } from './craftGeometry';
 import { classicBankBars, COVER_VECTORS, COVER_VIEWBOX, grillHeatLevel } from './craftGeometry';
@@ -99,7 +99,13 @@ const TRIVIAL_LOCKED_STOPS: [string, string][] = [
  * 倾斜时箔金光谱永远严格贴合线条与节点，零错位。
  * 刻意只用 <span> 与 <svg>（不含 <div>，也不含任何文本），满足 .coverBox 隔离组的全部纪律。
  */
-export function CoverParallax({ zone, locked }: { zone: ZoneId; locked: boolean }) {
+export const CoverParallax = memo(function CoverParallax({
+  zone,
+  locked,
+}: {
+  zone: ZoneId;
+  locked: boolean;
+}) {
   const uid = useId().replace(/:/g, '');
   const maskId = `foil-m-${uid}`;
   const gradId = `foil-g-${uid}`;
@@ -192,7 +198,7 @@ export function CoverParallax({ zone, locked }: { zone: ZoneId; locked: boolean 
       </svg>
     </span>
   );
-}
+});
 
 /**
  * 卡面下半区的专属活体微件：未传入真实数据时绝不编造虚假状态。

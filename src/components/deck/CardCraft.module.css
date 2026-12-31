@@ -426,6 +426,14 @@
   }
 }
 
+/* 触屏设备无鼠标倾斜：隐藏 5 张卡内的内联 SVG <mask> 箔金层，消除切牌时的离屏蒙版纹理重传闪屏，
+   同时完整保留前景矢量细线、信封折盖与 9.0 晶体霜纹 */
+@media (hover: none) {
+  .foilGroup {
+    display: none;
+  }
+}
+
 /* 光效关：视差与箔金停在静帧，不吃倾斜补间 */
 :global(:root[data-fx='off']) .parallaxMid,
 :global(:root[data-fx='off']) .parallaxFg,

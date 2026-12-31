@@ -16,13 +16,18 @@
 //     透镜整体用 transform 平移、里层网格与数学矢量反向平移抵消，跟手全程不重绘。
 //     聚光的监听、节流与收手都在 ./spotlight（attachSpotlight），这里只管挂与摘
 
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useSyncExternalStore } from 'react';
 import { ZONES, type ZoneId } from '@/components/deck/zones';
 import styles from './Ambient.module.css';
-import { attachSpotlight, tintVars } from './spotlight';
+import {
+  attachSpotlight,
+  getSpotlightMediaSnapshot,
+  subscribeSpotlightMedia,
+  tintVars,
+} from './spotlight';
 import { daylightSlot, FIELD_VIEWBOX, ZONE_FIELDS } from './zoneFields';
 
-function FieldGeometry({ zone }: { zone: ZoneId }) {
+const FieldGeometry = memo(function FieldGeometry({ zone }: { zone: ZoneId }) {
   const field = ZONE_FIELDS[zone];
   return (
     <svg
@@ -51,11 +56,18 @@ function FieldGeometry({ zone }: { zone: ZoneId }) {
       </g>
     </svg>
   );
-}
+});
+
+const SERVER_SPOTLIGHT_SNAPSHOT = () => false;
 
 export default function AmbientBackdrop({ zone }: { zone: ZoneId }) {
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const lensRef = useRef<HTMLDivElement | null>(null);
+  const showLensField = useSyncExternalStore(
+    subscribeSpotlightMedia,
+    getSpotlightMediaSnapshot,
+    SERVER_SPOTLIGHT_SNAPSHOT,
+  );
 
   // 挂一次、卸载时摘：媒体条件（有没有鼠标、减动效）由 attachSpotlight 逐次现判并订阅变化，
   // 这里不在挂载时一锤定音
@@ -102,12 +114,15 @@ export default function AmbientBackdrop({ zone }: { zone: ZoneId }) {
           <FieldGeometry zone={z.id} />
         </div>
       ))}
-      {/* 透镜在最外层之内：它的线与矢量读的 --tint 就是上面按当前区写的那一份 */}
+      {/* 透镜在最外层之内：它的线与矢量读的 --tint 就是上面按当前区写的那一份；
+          触屏 / 减动效下跳过透镜内 SVG 树渲染，避免移动端切卡时白白协调一份隐藏矢量 */}
       <div ref={lensRef} className={styles.lens}>
         <div className={styles.lensGrid} />
-        <div className={styles.lensField}>
-          <FieldGeometry zone={zone} />
-        </div>
+        {showLensField && (
+          <div className={styles.lensField}>
+            <FieldGeometry zone={zone} />
+          </div>
+        )}
       </div>
     </div>
   );

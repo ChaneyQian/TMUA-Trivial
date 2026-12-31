@@ -447,6 +447,66 @@
   }
 }
 
+/* 触屏移动端切卡降载（桌面的 900ms 交叉淡变与径向蒙版一字不动）：
+   - 去掉 .grid / .field 在 3× DPR 下极吃显存与离屏带宽的 radial mask-image，并略收低不透明度补偿边缘；
+   - .field / .grid 取消 900ms/700ms 交叉淡变，避免连续划卡时两张整屏 SVG 现光栅化争抢 350ms 转牌帧；
+   - .glow 淡变收短至 200ms（早于 350ms 转牌结束），快划不叠加多层整屏光晕 */
+@media (hover: none) {
+  .backdrop {
+    --grid-minor: rgb(38 48 92 / 2.4%);
+    --grid-major: rgb(38 48 92 / 4.5%);
+    /* 触屏无聚光透镜（.lens display: none），切断 --lit-* / --field-lit-* 对根层 --tint 的动态依赖，
+       切牌改根层 --tint 时不再向 5 层整屏矢量 SVG 级联失效 */
+    --lit-minor: transparent;
+    --lit-major: transparent;
+    --lit-fill: transparent;
+    --field-lit-primary: transparent;
+    --field-lit-secondary: transparent;
+  }
+
+  :global([data-theme='dark']) .backdrop {
+    --grid-minor: rgb(200 208 255 / 2.4%);
+    --grid-major: rgb(200 208 255 / 4.5%);
+    --lit-minor: transparent;
+    --lit-major: transparent;
+    --lit-fill: transparent;
+    --field-lit-primary: transparent;
+    --field-lit-secondary: transparent;
+  }
+
+  :global([data-theme='sepia']) .backdrop {
+    --grid-minor: rgb(61 50 38 / 2.8%);
+    --grid-major: rgb(61 50 38 / 4.8%);
+  }
+
+  .grid,
+  .field {
+    mask-image: none;
+  }
+
+  .grid,
+  .field,
+  .fieldOn {
+    transition: none;
+  }
+
+  .fieldOn {
+    opacity: 0.72;
+  }
+
+  .glow {
+    transition:
+      opacity 200ms ease,
+      visibility 0s linear 200ms;
+  }
+
+  .glowOn {
+    transition:
+      opacity 200ms ease,
+      visibility 0s;
+  }
+}
+
 /* 光效关（<html data-fx="off">，见 lib/fx）：环境光整个不画。组件那边关着时本来就不渲染它；
    这条管的是水合之前那一瞬——静态导出的 HTML 按「开」预渲染，带着这一层，
    首帧脚本已经写好 data-fx，这里从第一帧起就把它藏掉，不闪一下。

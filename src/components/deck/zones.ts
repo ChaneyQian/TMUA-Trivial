@@ -31,6 +31,8 @@ export interface ZoneDef {
   no: string;
   /** public/cards/ 下的文件名；缺图时卡片露出 grad 兜底，不需要任何 JS */
   cover: string;
+  /** 移动端 / 中屏预生成的轻量化宽度变体（如 [640, 960]）；未填时仅走 cover 原图或渐变兜底 */
+  coverWidths?: readonly [number, number];
   /** CSS 渐变占位，垫在封面 <img> 底下 */
   grad: string;
   /**
@@ -52,6 +54,7 @@ export const ZONES: ZoneDef[] = [
     id: 'classic',
     no: '01',
     cover: 'classic.jpg',
+    coverWidths: [640, 960],
     grad:
       'radial-gradient(120% 92% at 18% 10%, #f2f5ff 0%, #dde5ff 46%, #b8c8f6 100%)',
     tint: '#4a6cf7',
@@ -65,6 +68,7 @@ export const ZONES: ZoneDef[] = [
     id: 'grill',
     no: '02',
     cover: 'grill.jpg',
+    coverWidths: [640, 960],
     grad:
       'radial-gradient(120% 100% at 50% 116%, #ffc46b 0%, #f2762e 38%, #6f2a12 100%)',
     tint: '#f2762e',
@@ -78,6 +82,7 @@ export const ZONES: ZoneDef[] = [
     id: 'trivial',
     no: '03',
     cover: 'trivial.jpg',
+    coverWidths: [640, 960],
     grad:
       'radial-gradient(130% 100% at 74% 18%, #33459c 0%, #1a2354 46%, #0a0f28 100%)',
     // 封面是深空底，区色取 9.0 充电条满格的那道青（#00c8c2），副色取封面的靛
@@ -97,6 +102,7 @@ export const ZONES: ZoneDef[] = [
     id: 'board',
     no: '04',
     cover: 'board.jpg',
+    coverWidths: [640, 960],
     grad:
       'radial-gradient(120% 96% at 30% 14%, #eef4ee 0%, #b8cfba 44%, #5a8a6a 100%)',
     tint: '#5a8a6a',
@@ -132,6 +138,11 @@ export const ZONES: ZoneDef[] = [
 ];
 
 export const ZONE_IDS: ZoneId[] = ZONES.map((zone) => zone.id);
+
+/** 拼接预生成轻量化封面文件名（classic.jpg + 640 → classic-640.jpg） */
+export function coverVariant(cover: string, width: number): string {
+  return cover.replace(/(\.[^.]+)$/, `-${width}$1`);
+}
 
 export function zoneById(id: ZoneId): ZoneDef {
   return ZONES.find((zone) => zone.id === id) ?? ZONES[0];

@@ -16,6 +16,14 @@
 @import '@fontsource/noto-sans-sc/600.css';
 @import '@fontsource/noto-sans-sc/700.css';
 
+/* 卡组横滑跟手位移：声明为不继承，写到每张 .card 上时只重算 5 张卡本身，
+   避免把 5 张卡内 340+ 个 SVG/子元素整棵子树逐帧拖进样式重算 */
+@property --drag {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 :root {
   /* 中英文字体随站点托管。标题与正文以 Source Serif 4 搭配 Noto Serif SC。 */
   --font-display: 'Source Serif 4 Variable', 'Noto Serif SC', 'Source Han Serif SC', Georgia, 'Songti SC', 'SimSun', serif;

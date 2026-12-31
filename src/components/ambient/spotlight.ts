@@ -18,6 +18,24 @@ export function tintVars(id: ZoneId): TintVars {
   return { '--tint': zone.tint, '--tint2': zone.tint2 };
 }
 
+/** 供 useSyncExternalStore 判断当前设备是否需要渲染聚光内层矢量（触屏与减动效不挂，省去整棵 SVG 树） */
+export function subscribeSpotlightMedia(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return NOOP;
+  const fine = window.matchMedia(FINE_POINTER);
+  const reduced = window.matchMedia(REDUCED_MOTION);
+  fine.addEventListener('change', onStoreChange);
+  reduced.addEventListener('change', onStoreChange);
+  return () => {
+    fine.removeEventListener('change', onStoreChange);
+    reduced.removeEventListener('change', onStoreChange);
+  };
+}
+
+export function getSpotlightMediaSnapshot(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia(FINE_POINTER).matches && !window.matchMedia(REDUCED_MOTION).matches;
+}
+
 const NOOP = () => {};
 
 /**

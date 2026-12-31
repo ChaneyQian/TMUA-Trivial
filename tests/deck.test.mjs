@@ -708,9 +708,9 @@ test('a card that just turned ignores clicks for as long as it is still sliding'
   assert.match(sideBranch, new RegExp(`${turnedRef}\\.current = performance\\.now\\(\\);`), '点侧牌当下就记转牌时刻');
   assert.match(sideBranch, /onFront\(zone\.id\);/);
 
-  // 前牌不论因何而变，变了之后都记一笔
-  const frontEffect = effects(deck).find((e) => e.deps?.length === 1 && e.deps[0] === 'front');
-  assert.ok(frontEffect, '找不到依赖 [front] 的 effect');
+  // 前牌不论因何而变，变了之后在提交前同一拍（useLayoutEffect）记一笔并原子收尾交接
+  const frontEffect = effects(deck, 'useLayoutEffect').find((e) => e.deps?.length === 1 && e.deps[0] === 'front');
+  assert.ok(frontEffect, '找不到依赖 [front] 的 useLayoutEffect');
   assert.match(frontEffect.body, new RegExp(`${turnedRef}\\.current = performance\\.now\\(\\);`), '前牌一变就记转牌时刻');
 
   // 键盘：Enter 展开不经过守卫；焦点在牌里的按钮上时，Enter / 空格让给按钮自己（在展开之前先让）
